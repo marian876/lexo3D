@@ -86,9 +86,11 @@ final class PageController
                 'validation_mode' => $_POST['validation_mode'] ?? $config['room']['default_validation_mode'],
                 'min_word_length' => $_POST['min_word_length'] ?? $config['room']['default_min_word_length'],
                 'sound_enabled' => $_POST['sound_enabled'] ?? '1',
+                'dice_control_enabled' => $_POST['dice_control_enabled'] ?? '0',
+                'theme_topic' => $_POST['theme_topic'] ?? '',
             ];
             $room = RoomService::createRoom((int) $user['id'], $input, $config);
-            MatchService::startMatch((int) $room['id'], (int) $user['id'], $config);
+            MatchService::startMatch((int) $room['id'], (int) $user['id'], $config, (string) ($_POST['dice_letters'] ?? ''));
             Response::redirect('/sala?code=' . urlencode((string) $room['code']));
         } catch (\Throwable $e) {
             Session::flash('error', $e->getMessage());
@@ -232,6 +234,11 @@ final class PageController
             'config' => $config,
             'dictCount' => DictionaryService::wordCount(),
         ]);
+    }
+
+    public static function renderView(string $view, array $data): void
+    {
+        self::render($view, $data);
     }
 
     /**

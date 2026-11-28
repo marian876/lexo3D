@@ -13,9 +13,10 @@ final class MatchService
     /**
      * @param array<string, mixed> $config
      */
-    public static function startMatch(int $roomId, int $hostUserId, array $config): array
+    public static function startMatch(int $roomId, int $hostUserId, array $config, string $rawDiceLetters = ''): array
     {
         $pdo = Database::connection();
+        RoomService::ensureRoomSchemaColumns($pdo);
         $roomStmt = $pdo->prepare('SELECT * FROM rooms WHERE id = ? LIMIT 1');
         $roomStmt->execute([$roomId]);
         $room = $roomStmt->fetch();
@@ -41,6 +42,14 @@ final class MatchService
             throw new RuntimeException("Se necesitan al menos {$minPlayers} jugadores en la sala para comenzar.");
         }
 
+        $diceLetters = null;
+        if ((int) ($room['dice_control_enabled'] ?? 0) === 1) {
+            $diceLetters = WordNormalizer::normalizeDiceLetters($rawDiceLetters);
+            if (mb_strlen($diceLetters, 'UTF-8') < (int) $room['min_word_length']) {
+                throw new RuntimeException('Ingresá las letras que salieron en los dados para activar el control.');
+            }
+        }
+
         $now = Database::nowUtc();
         $nowMs = Database::nowMs();
         $durationSec = (int) $room['round_duration_seconds'];
@@ -53,8 +62,8 @@ final class MatchService
                 ->execute(['playing', $now, $roomId]);
 
             $mStmt = $pdo->prepare(
-                'INSERT INTO matches (room_id, status, scoring_mode_snapshot, validation_mode_snapshot, min_word_length_snapshot, round_count_snapshot, round_duration_snapshot, started_at, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO matches (room_id, status, scoring_mode_snapshot, validation_mode_snapshot, min_word_length_snapshot, dice_control_snapshot, unique_words_snapshot, theme_topic_snapshot, round_count_snapshot, round_duration_snapshot, started_at, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $mStmt->execute([
                 $roomId,
@@ -62,6 +71,9 @@ final class MatchService
                 $room['scoring_mode'],
                 $room['validation_mode'],
                 (int) $room['min_word_length'],
+                (int) ($room['dice_control_enabled'] ?? 0),
+                (int) ($room['unique_words_mode'] ?? 0),
+                $room['theme_topic'] ?? null,
                 (int) $room['round_count'],
                 $durationSec,
                 $now,
@@ -77,10 +89,10 @@ final class MatchService
             }
 
             $rStmt = $pdo->prepare(
-                'INSERT INTO rounds (match_id, round_number, status, started_at, ends_at, started_at_ms, ends_at_ms, created_at)
-                 VALUES (?, 1, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO rounds (match_id, round_number, dice_letters, status, started_at, ends_at, started_at_ms, ends_at_ms, created_at)
+                 VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?)'
             );
-            $rStmt->execute([$matchId, 'active', $now, $endsAt, $nowMs, $endsAtMs, $now]);
+            $rStmt->execute([$matchId, $diceLetters, 'active', $now, $endsAt, $nowMs, $endsAtMs, $now]);
 
             $pdo->commit();
             return self::getMatchById($matchId) ?? [];
@@ -131,6 +143,10 @@ final class MatchService
         $check = WordNormalizer::validateFormat($rawWord, $minLen);
         if (!$check['ok']) {
             throw new RuntimeException((string) $check['error']);
+        }
+
+        if (!empty($round['dice_letters']) && !WordNormalizer::canFormFromDice($check['normalized'], (string) $round['dice_letters'])) {
+            throw new RuntimeException("\"{$check['display']}\" usa letras que no están en los dados de esta ronda.");
         }
 
         $validationSource = (string) $round['validation_mode_snapshot'];
@@ -195,7 +211,7 @@ final class MatchService
         $pdo->beginTransaction();
         try {
             $rStmt = $pdo->prepare(
-                'SELECT r.*, m.room_id, m.scoring_mode_snapshot, m.round_count_snapshot
+                'SELECT r.*, m.room_id, m.scoring_mode_snapshot, m.round_count_snapshot, m.unique_words_snapshot
                  FROM rounds r
                  JOIN matches m ON m.id = r.match_id
                  WHERE r.id = ? LIMIT 1'
@@ -206,6 +222,28 @@ final class MatchService
             if (!$round || $round['status'] !== 'active') {
                 $pdo->commit();
                 return;
+            }
+
+            // Modo palabras únicas: anular palabras repetidas entre 2 o más jugadores distintos
+            if ((int) ($round['unique_words_snapshot'] ?? 0) === 1) {
+                $dupStmt = $pdo->prepare(
+                    "SELECT normalized_text
+                     FROM words
+                     WHERE round_id = ? AND validation_status = 'valid'
+                     GROUP BY normalized_text
+                     HAVING COUNT(DISTINCT user_id) >= 2"
+                );
+                $dupStmt->execute([$roundId]);
+                $dups = $dupStmt->fetchAll(\PDO::FETCH_COLUMN);
+                if (!empty($dups)) {
+                    $rejStmt = $pdo->prepare(
+                        "UPDATE words SET validation_status = 'rejected', rejection_reason = ?, points_awarded = 0
+                         WHERE round_id = ? AND normalized_text = ? AND validation_status = 'valid'"
+                    );
+                    foreach ($dups as $dupWord) {
+                        $rejStmt->execute(['Repetida por otro jugador (Palabras únicas)', $roundId, (string) $dupWord]);
+                    }
+                }
             }
 
             $matchId = (int) $round['match_id'];
@@ -327,7 +365,7 @@ final class MatchService
     /**
      * Inicia la siguiente ronda cuando el anfitrión avanza desde los resultados de ronda.
      */
-    public static function startNextRound(int $matchId, int $hostUserId): array
+    public static function startNextRound(int $matchId, int $hostUserId, string $rawDiceLetters = ''): array
     {
         $pdo = Database::connection();
         $stmt = $pdo->prepare(
@@ -359,16 +397,24 @@ final class MatchService
             throw new RuntimeException('Ya se jugaron todas las rondas.');
         }
 
+        $diceLetters = null;
+        if ((int) ($match['dice_control_snapshot'] ?? 0) === 1) {
+            $diceLetters = WordNormalizer::normalizeDiceLetters($rawDiceLetters);
+            if (mb_strlen($diceLetters, 'UTF-8') < (int) $match['min_word_length_snapshot']) {
+                throw new RuntimeException('Ingresá las letras de los dados para iniciar la siguiente ronda.');
+            }
+        }
+
         $now = Database::nowUtc();
         $nowMs = Database::nowMs();
         $endsAtMs = $nowMs + ((int) $match['round_duration_snapshot'] * 1000);
         $endsAt = gmdate('Y-m-d H:i:s', (int) ceil($endsAtMs / 1000));
 
         $ins = $pdo->prepare(
-            'INSERT INTO rounds (match_id, round_number, status, started_at, ends_at, started_at_ms, ends_at_ms, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO rounds (match_id, round_number, dice_letters, status, started_at, ends_at, started_at_ms, ends_at_ms, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
-        $ins->execute([$matchId, $nextNum, 'active', $now, $endsAt, $nowMs, $endsAtMs, $now]);
+        $ins->execute([$matchId, $nextNum, $diceLetters, 'active', $now, $endsAt, $nowMs, $endsAtMs, $now]);
 
         return self::getRoundById((int) $pdo->lastInsertId()) ?? [];
     }

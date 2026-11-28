@@ -97,4 +97,31 @@ final class WordNormalizer
             'error' => null,
         ];
     }
+
+    /**
+     * Extrae únicamente letras españolas normalizadas de la entrada de dados del anfitrión.
+     */
+    public static function normalizeDiceLetters(string $raw): string
+    {
+        $normalized = self::normalizeKey($raw);
+        return preg_replace('/[^A-ZÑ]/u', '', $normalized) ?? '';
+    }
+
+    /**
+     * Verifica si una palabra normalizada puede formarse con las letras disponibles de los dados.
+     */
+    public static function canFormFromDice(string $normalizedWord, string $diceLetters): bool
+    {
+        $pool = [];
+        foreach (mb_str_split($diceLetters, 1, 'UTF-8') as $ch) {
+            $pool[$ch] = ($pool[$ch] ?? 0) + 1;
+        }
+        foreach (mb_str_split($normalizedWord, 1, 'UTF-8') as $ch) {
+            if (($pool[$ch] ?? 0) <= 0) {
+                return false;
+            }
+            $pool[$ch]--;
+        }
+        return true;
+    }
 }

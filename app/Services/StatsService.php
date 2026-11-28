@@ -31,6 +31,16 @@ final class StatsService
         $won = (int) ($stats['matches_won'] ?? 0);
         $winRate = $played > 0 ? (int) round(($won / $played) * 100) : 0;
 
+        $longestStmt = $pdo->prepare(
+            "SELECT original_text, letter_count FROM words WHERE user_id = ? AND validation_status = 'valid' ORDER BY letter_count DESC, id DESC LIMIT 1"
+        );
+        $longestStmt->execute([$userId]);
+        $longestWord = $longestStmt->fetch() ?: null;
+
+        $bestRoundStmt = $pdo->prepare('SELECT COALESCE(MAX(valid_word_count), 0) FROM round_results WHERE user_id = ?');
+        $bestRoundStmt->execute([$userId]);
+        $bestRoundWords = (int) $bestRoundStmt->fetchColumn();
+
         return [
             'stats' => $stats,
             'level' => $level,
@@ -38,7 +48,34 @@ final class StatsService
             'xp_for_next' => $xpPerLevel,
             'level_progress_pct' => $levelProgressPct,
             'win_rate' => $winRate,
+            'longest_word' => $longestWord,
+            'best_round_words' => $bestRoundWords,
         ];
+    }
+
+    /**
+     * Devuelve el detalle de palabras de un jugador en una partida de su historial.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function getUserMatchDetail(int $matchId, int $userId): array
+    {
+        $pdo = Database::connection();
+        $chk = $pdo->prepare('SELECT 1 FROM match_players WHERE match_id = ? AND user_id = ? LIMIT 1');
+        $chk->execute([$matchId, $userId]);
+        if (!$chk->fetchColumn()) {
+            return [];
+        }
+
+        $stmt = $pdo->prepare(
+            'SELECT r.round_number, w.original_text, w.letter_count, w.points_awarded, w.validation_status, w.rejection_reason
+             FROM words w
+             JOIN rounds r ON r.id = w.round_id
+             WHERE r.match_id = ? AND w.user_id = ?
+             ORDER BY r.round_number ASC, w.points_awarded DESC, w.id ASC'
+        );
+        $stmt->execute([$matchId, $userId]);
+        return $stmt->fetchAll();
     }
 
     public static function getUserAchievements(int $userId): array

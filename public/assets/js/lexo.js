@@ -228,6 +228,12 @@
     });
   }
 
+  const vibrate = (pattern) => {
+    try {
+      navigator.vibrate?.(pattern);
+    } catch (_) {}
+  };
+
   let audioCtx = null;
   const playTone = (type, secLeft = 10) => {
     if (!soundEnabled) return;
@@ -243,7 +249,21 @@
       osc.connect(gain);
       gain.connect(audioCtx.destination);
 
-      if (type === 'tick') {
+      if (type === 'timeup') {
+        // Chicharra / campana doble al llegar a 00:00
+        [440, 330].forEach((freq, i) => {
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          o.type = 'square';
+          o.connect(g);
+          g.connect(audioCtx.destination);
+          o.frequency.setValueAtTime(freq, now + i * 0.16);
+          g.gain.setValueAtTime(0.11, now + i * 0.16);
+          g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.16 + 0.24);
+          o.start(now + i * 0.16);
+          o.stop(now + i * 0.16 + 0.25);
+        });
+      } else if (type === 'tick') {
         osc.type = 'sine';
         const freq = secLeft <= 3 ? 1046.5 : 880;
         osc.frequency.setValueAtTime(freq, now);
@@ -463,6 +483,43 @@
     return mat;
   }
 
+  // --- 5b. Modo práctica (toggle letras de dados) e Historial detallado en Perfil ---
+  const practiceDiceMode = document.getElementById('practice-dice-mode');
+  const practiceDiceWrap = document.getElementById('practice-dice-wrap');
+  const practiceDiceInput = document.getElementById('practice-dice-letters');
+  if (practiceDiceMode && practiceDiceWrap) {
+    practiceDiceMode.addEventListener('change', () => {
+      const enabled = practiceDiceMode.value === '1';
+      practiceDiceWrap.hidden = !enabled;
+      if (practiceDiceInput) practiceDiceInput.required = enabled;
+    });
+  }
+
+  document.querySelectorAll('[data-match-detail]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const matchId = btn.getAttribute('data-match-detail');
+      const dialog = document.getElementById('history-detail-dialog');
+      const body = document.getElementById('history-detail-body');
+      if (!dialog || !body) return;
+      body.innerHTML = 'Cargando...';
+      dialog.showModal();
+      try {
+        const res = await fetch(`/api/match/detail?match_id=${encodeURIComponent(matchId)}`);
+        const json = await res.json();
+        if (!json.ok || !json.words?.length) {
+          body.innerHTML = '<p class="lx-hint">No registraste palabras en esta partida.</p>';
+          return;
+        }
+        body.innerHTML = `<div class="lx-word-chips">${json.words.map((w) => {
+          const rej = w.validation_status === 'rejected';
+          return `<span class="lx-word-chip ${rej ? 'is-rejected' : ''}">${String(w.original_text).replace(/[&<>"']/g, '')} <span class="lx-word-pts">${rej ? '✕' : `+${Number(w.points_awarded)}`}</span></span>`;
+        }).join('')}</div>`;
+      } catch (_) {
+        body.innerHTML = '<p class="lx-hint">No se pudo cargar el detalle.</p>';
+      }
+    });
+  });
+
   // --- 6. Controlador en vivo de Sala / Partida / Podio ---
   const roomApp = document.getElementById('lexo-room-app');
   if (!roomApp) return;
@@ -595,6 +652,9 @@
             <span class="lx-chip">${validLabel}</span>
             <span class="lx-chip">🔡 Mín. ${r.min_word_length} letras</span>
             <span class="lx-chip">${Number(r.sound_enabled ?? 1) === 1 ? '🔊 Con sonido (10s)' : '🔇 Sin sonido'}</span>
+            ${r.theme_topic ? `<span class="lx-chip lx-chip-gold">🎯 Tema: ${esc(r.theme_topic)}</span>` : ''}
+            ${Number(r.dice_control_enabled ?? 0) === 1 ? `<span class="lx-chip">🛡️ Control de dados</span>` : ''}
+            ${Number(r.unique_words_mode ?? 0) === 1 ? `<span class="lx-chip">✨ Palabras únicas</span>` : ''}
           </div>
         </div>
 
@@ -605,6 +665,12 @@
           </div>
 
           <div style="display:flex;flex-direction:column;gap:10px;">
+            ${s.is_host && Number(r.dice_control_enabled ?? 0) === 1 ? `
+              <div class="lx-field">
+                <label for="host-dice-letters" class="lx-label">🎲 Letras que salieron en Lexo3D (solo vos las ves)</label>
+                <input id="host-dice-letters" type="text" maxlength="30" placeholder="Ej: A E L O R S T" class="lx-input lx-input-code" autocomplete="off">
+              </div>
+            ` : ''}
             <div id="lobby-host-msg" class="lx-hint" style="text-align:center;"></div>
             ${s.is_host
               ? `<button type="button" id="btn-start-match" class="lx-btn lx-btn-coral lx-btn-lg lx-btn-block">🚀 Comenzar partida</button>`
@@ -628,7 +694,8 @@
     document.getElementById('btn-start-match')?.addEventListener('click', async (e) => {
       const btn = e.currentTarget;
       btn.disabled = true;
-      const res = await apiPost('/api/room/start', { code: roomCode });
+      const diceLetters = document.getElementById('host-dice-letters')?.value || '';
+      const res = await apiPost('/api/room/start', { code: roomCode, dice_letters: diceLetters });
       if (!res.ok) {
         document.getElementById('lobby-host-msg').innerHTML = `<span style="color:var(--lx-crimson);font-weight:800;">${esc(res.error)}</span>`;
         btn.disabled = false;
@@ -693,6 +760,8 @@
       <div style="max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:14px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
           <span class="lx-chip">${isPractice ? '🎯 Práctica individual' : `Ronda ${round.round_number} de ${m.round_count_snapshot}`}</span>
+          ${m.theme_topic_snapshot ? `<span class="lx-chip lx-chip-gold">🎯 Tema: ${esc(m.theme_topic_snapshot)}</span>` : ''}
+          ${round.has_dice_control ? `<span class="lx-chip">🛡️ Control de dados</span>` : ''}
           ${isPractice ? '' : '<div id="live-rivals" style="display:flex;align-items:center;gap:6px;"></div>'}
           <span class="lx-chip tabular-nums" id="live-score-chip">${totalWords} palabras · ${totalPts} pts</span>
         </div>
@@ -767,6 +836,7 @@
         input.value = '';
         input.focus();
         playTone('pop');
+        vibrate(25);
       } else {
         form.classList.remove('lx-animate-shake');
         void form.offsetWidth;
@@ -776,6 +846,7 @@
         input.select();
         input.focus();
         playTone('err');
+        vibrate([45, 35, 45]);
       }
     });
 
@@ -819,6 +890,8 @@
 
       if (remMs <= 0) {
         clearInterval(timerFrame);
+        if (roomSoundEnabled) playTone('timeup');
+        vibrate([120, 60, 180]);
         if (feedback) {
           feedback.style.color = 'var(--lx-indigo)';
           feedback.textContent = '⏱️ ¡Tiempo! Calculando resultados de la ronda...';
@@ -920,7 +993,13 @@
 
         <div class="lx-hint" style="text-align:center;">💡 Si un contrario usó letras que no estaban en los dados, tocá su palabra para rechazarla.</div>
 
-        <div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          ${s.is_host && Number(m.dice_control_snapshot ?? 0) === 1 ? `
+            <div class="lx-field">
+              <label for="next-round-dice-letters" class="lx-label">🎲 Letras de los dados para la Ronda ${Number(round.round_number) + 1}</label>
+              <input id="next-round-dice-letters" type="text" maxlength="30" placeholder="Ej: A E L O R S T" class="lx-input lx-input-code" autocomplete="off">
+            </div>
+          ` : ''}
           ${s.is_host
             ? `<button type="button" id="btn-next-round" class="lx-btn lx-btn-coral lx-btn-lg lx-btn-block">⚡ Iniciar Ronda ${Number(round.round_number) + 1}</button>`
             : `<div class="lx-card-soft" style="text-align:center;font-weight:800;">Esperando al anfitrión para iniciar la Ronda ${Number(round.round_number) + 1}...</div>`
@@ -953,7 +1032,8 @@
 
     document.getElementById('btn-next-round')?.addEventListener('click', async (e) => {
       e.currentTarget.disabled = true;
-      const res = await apiPost('/api/round/next', { match_id: currentState.match.id });
+      const diceLetters = document.getElementById('next-round-dice-letters')?.value || '';
+      const res = await apiPost('/api/round/next', { match_id: currentState.match.id, dice_letters: diceLetters });
       if (res.ok) await pollState(true);
       else e.currentTarget.disabled = false;
     });

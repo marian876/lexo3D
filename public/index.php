@@ -8,6 +8,7 @@ if (PHP_SAPI === 'cli-server') {
     }
 }
 
+use App\Controllers\AdminController;
 use App\Controllers\ApiController;
 use App\Controllers\AuthController;
 use App\Controllers\PageController;
@@ -58,6 +59,8 @@ match (true) {
     $method === 'GET' && $uriPath === '/reglas' => PageController::rules($config),
     $method === 'GET' && $uriPath === '/ranking' => PageController::ranking($config),
     $method === 'GET' && $uriPath === '/perfil' => PageController::profile($config),
+    $method === 'GET' && $uriPath === '/admin/diccionario' => AdminController::dictionary($config),
+    $method === 'POST' && $uriPath === '/admin/diccionario' => AdminController::addWords(),
     $method === 'GET' && $uriPath === '/sala' => PageController::room($config),
     $uriPath === '/join' => PageController::joinRoom(),
 
@@ -77,6 +80,7 @@ match (true) {
     $method === 'POST' && $uriPath === '/api/round/next' => ApiController::nextRound(),
     $method === 'POST' && $uriPath === '/api/round/toggle-word' => ApiController::toggleWord($config),
     $method === 'POST' && $uriPath === '/api/room/rematch' => ApiController::rematch(),
+    $method === 'GET' && $uriPath === '/api/match/detail' => ApiController::matchDetail(),
 
     default => (static function (): void {
         http_response_code(404);

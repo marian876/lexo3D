@@ -143,16 +143,22 @@ final class AuthService
 
         $pdo = Database::connection();
         $now = Database::nowUtc();
+        $isAdminEmail = false;
+        if ($email !== null && $email !== '') {
+            $adminList = array_filter(array_map('trim', explode(',', strtolower(Env::get('ADMIN_EMAILS')))));
+            $isAdminEmail = in_array(strtolower($email), $adminList, true);
+        }
 
         $stmt = $pdo->prepare('SELECT * FROM users WHERE google_sub = ? LIMIT 1');
         $stmt->execute([$sub]);
         $existing = $stmt->fetch();
 
         if ($existing) {
+            $role = $isAdminEmail ? 'admin' : $existing['role'];
             $upd = $pdo->prepare(
-                'UPDATE users SET email = ?, first_name = ?, last_name = ?, avatar_url = ?, is_guest = 0, updated_at = ?, last_login_at = ? WHERE id = ?'
+                'UPDATE users SET email = ?, first_name = ?, last_name = ?, avatar_url = ?, is_guest = 0, role = ?, updated_at = ?, last_login_at = ? WHERE id = ?'
             );
-            $upd->execute([$email, $firstName, $lastName, $picture, $now, $now, $existing['id']]);
+            $upd->execute([$email, $firstName, $lastName, $picture, $role, $now, $now, $existing['id']]);
             Session::setUserId((int) $existing['id']);
             self::ensureStatsRow((int) $existing['id']);
             return self::currentUser() ?? [];
@@ -161,19 +167,21 @@ final class AuthService
         // Si el usuario estaba jugando como invitado en esta sesión, promovemos su cuenta para conservar sus estrellas/XP
         $current = self::currentUser();
         if ($current && (int) $current['is_guest'] === 1 && empty($current['google_sub'])) {
+            $role = $isAdminEmail ? 'admin' : $current['role'];
             $upd = $pdo->prepare(
-                'UPDATE users SET google_sub = ?, email = ?, first_name = ?, last_name = ?, avatar_url = ?, is_guest = 0, updated_at = ?, last_login_at = ? WHERE id = ?'
+                'UPDATE users SET google_sub = ?, email = ?, first_name = ?, last_name = ?, avatar_url = ?, is_guest = 0, role = ?, updated_at = ?, last_login_at = ? WHERE id = ?'
             );
-            $upd->execute([$sub, $email, $firstName, $lastName, $picture, $now, $now, $current['id']]);
+            $upd->execute([$sub, $email, $firstName, $lastName, $picture, $role, $now, $now, $current['id']]);
             return self::currentUser() ?? [];
         }
 
         $color = self::AVATAR_COLORS[random_int(0, count(self::AVATAR_COLORS) - 1)];
+        $role = $isAdminEmail ? 'admin' : 'player';
         $ins = $pdo->prepare(
             'INSERT INTO users (google_sub, email, first_name, last_name, display_name, avatar_url, avatar_color, is_guest, role, status, created_at, updated_at, last_login_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)'
         );
-        $ins->execute([$sub, $email, $firstName, $lastName, $displayName, $picture, $color, 'player', 'active', $now, $now, $now]);
+        $ins->execute([$sub, $email, $firstName, $lastName, $displayName, $picture, $color, $role, 'active', $now, $now, $now]);
         $newId = (int) $pdo->lastInsertId();
         self::ensureStatsRow($newId);
         Session::setUserId($newId);

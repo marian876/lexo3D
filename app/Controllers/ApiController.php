@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Services\AuthService;
 use App\Services\MatchService;
 use App\Services\RoomService;
+use App\Services\StatsService;
 use App\Support\Response;
 use App\Support\Session;
 
@@ -48,7 +49,12 @@ final class ApiController
             if (!$room) {
                 Response::json(['ok' => false, 'error' => 'Sala no encontrada.'], 404);
             }
-            $match = MatchService::startMatch((int) $room['id'], (int) $user['id'], $config);
+            $match = MatchService::startMatch(
+                (int) $room['id'],
+                (int) $user['id'],
+                $config,
+                (string) ($body['dice_letters'] ?? '')
+            );
             Response::json(['ok' => true, 'match' => $match]);
         } catch (\Throwable $e) {
             Response::json(['ok' => false, 'error' => $e->getMessage()], 422);
@@ -86,11 +92,26 @@ final class ApiController
 
         $matchId = (int) ($body['match_id'] ?? 0);
         try {
-            $round = MatchService::startNextRound($matchId, (int) $user['id']);
+            $round = MatchService::startNextRound(
+                $matchId,
+                (int) $user['id'],
+                (string) ($body['dice_letters'] ?? '')
+            );
             Response::json(['ok' => true, 'round' => $round]);
         } catch (\Throwable $e) {
             Response::json(['ok' => false, 'error' => $e->getMessage()], 422);
         }
+    }
+
+    public static function matchDetail(): never
+    {
+        $user = self::requireAuthJson();
+        $matchId = (int) ($_GET['match_id'] ?? 0);
+        if ($matchId <= 0) {
+            Response::json(['ok' => false, 'error' => 'Partida inválida.'], 400);
+        }
+        $words = StatsService::getUserMatchDetail($matchId, (int) $user['id']);
+        Response::json(['ok' => true, 'words' => $words]);
     }
 
     /**

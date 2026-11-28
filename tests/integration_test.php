@@ -198,4 +198,51 @@ $updatedStandings = MatchService::getMatchStandings((int) $match['id']);
 $hostAfterReject = array_values(array_filter($updatedStandings, fn ($s) => (int) $s['user_id'] === (int) $host['id']))[0];
 assertTrue((int) $hostAfterReject['valid_word_count'] === 1, 'Al rechazar un contrario la palabra, el conteo válido del host debe bajar a 1');
 
+// 10. Control de dados sin IA + Palabras únicas + Temática
+$diceRoom = RoomService::createRoom((int) $host['id'], [
+    'name' => 'Sala Pro',
+    'round_count' => 1,
+    'dice_control_enabled' => '1',
+    'unique_words_mode' => '1',
+    'theme_topic' => 'Naturaleza',
+], $config);
+RoomService::joinRoom((int) $guest2['id'], $diceRoom['code']);
+assertTrue((int) $diceRoom['dice_control_enabled'] === 1 && (int) $diceRoom['unique_words_mode'] === 1, 'Debe guardar opciones de control de dados y palabras únicas');
+assertTrue($diceRoom['theme_topic'] === 'Naturaleza', 'Debe guardar la temática de la sala');
+
+// No deja iniciar sin letras de los dados
+assertThrows(fn () => MatchService::startMatch((int) $diceRoom['id'], (int) $host['id'], $config, ''), 'Debe exigir letras de dados cuando dice_control_enabled = 1');
+
+$diceMatch = MatchService::startMatch((int) $diceRoom['id'], (int) $host['id'], $config, 'A E L O R S T');
+$diceRound = MatchService::getLatestRoundForMatch((int) $diceMatch['id']);
+assertTrue($diceMatch['theme_topic_snapshot'] === 'Naturaleza', 'La partida debe guardar snapshot de temática');
+
+// Valida letras disponibles y frecuencias
+$okDice = MatchService::submitWord((int) $diceRound['id'], (int) $host['id'], 'sol', $config);
+assertTrue($okDice['original_text'] === 'SOL', 'SOL puede formarse con AELORST');
+assertThrows(fn () => MatchService::submitWord((int) $diceRound['id'], (int) $host['id'], 'casa', $config), 'CASA usa letra C que no está en los dados');
+assertThrows(fn () => MatchService::submitWord((int) $diceRound['id'], (int) $host['id'], 'oso', $config), 'OSO usa dos O cuando solo hay una O');
+
+// Ambos envían SOL y solo host envía ROTA -> al cerrar en modo palabras únicas, SOL se anula para ambos
+MatchService::submitWord((int) $diceRound['id'], (int) $guest2['id'], 'sol', $config);
+MatchService::submitWord((int) $diceRound['id'], (int) $host['id'], 'rota', $config);
+MatchService::closeRound((int) $diceRound['id'], $config);
+
+$hostRoundWords = MatchService::getPlayerRoundWords((int) $diceRound['id'], (int) $host['id']);
+$solRow = array_values(array_filter($hostRoundWords, fn ($w) => $w['original_text'] === 'SOL'))[0];
+$rotaRow = array_values(array_filter($hostRoundWords, fn ($w) => $w['original_text'] === 'ROTA'))[0];
+assertTrue($solRow['validation_status'] === 'rejected', 'SOL repetida por ambos debe quedar rechazada en modo palabras únicas');
+assertTrue($rotaRow['validation_status'] === 'valid', 'ROTA única debe seguir válida');
+
+// 11. Récords personales y detalle de historial
+$summaryWithRecords = StatsService::getProfileSummary((int) $host['id'], $config);
+assertTrue(!empty($summaryWithRecords['longest_word']), 'El perfil debe incluir la palabra más larga');
+assertTrue((int) $summaryWithRecords['best_round_words'] >= 1, 'El perfil debe calcular récord de palabras en una ronda');
+$detail = StatsService::getUserMatchDetail((int) $diceMatch['id'], (int) $host['id']);
+assertTrue(count($detail) === 2, 'El detalle de historial debe devolver las palabras registradas en esa partida');
+
+// 12. Diccionario: appendWords omite duplicados existentes sin alterar words_es.txt
+$dictRes = DictionaryService::appendWords(['camino', '123']);
+assertTrue($dictRes['added'] === 0 && $dictRes['skipped'] === 2, 'appendWords debe omitir palabras ya existentes o inválidas');
+
 echo "ALL TESTS PASSED ({$passed} assertions)\n";

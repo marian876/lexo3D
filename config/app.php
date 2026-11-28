@@ -28,6 +28,15 @@ return [
         'default_validation_mode' => 'table',
         'min_word_lengths' => [2, 3, 4],
         'default_min_word_length' => 3,
+        'themes' => [
+            '' => 'Libre (cualquier palabra)',
+            'Animales' => 'Animales',
+            'Comidas y bebidas' => 'Comidas y bebidas',
+            'Países y ciudades' => 'Países y ciudades',
+            'Objetos y casa' => 'Objetos y casa',
+            'Profesiones' => 'Profesiones',
+            'Deportes' => 'Deportes',
+        ],
         'room_ttl_hours' => 12,
     ],
 

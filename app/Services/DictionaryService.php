@@ -100,4 +100,47 @@ final class DictionaryService
 
         return false;
     }
+
+    /**
+     * Agrega palabras nuevas válidas y no duplicadas al diccionario local.
+     *
+     * @param array<int, string> $rawWords
+     * @return array{added: int, skipped: int, total: int}
+     */
+    public static function appendWords(array $rawWords): array
+    {
+        $dict = self::load();
+        $path = self::dictionaryPath();
+        $toAppend = [];
+        $skipped = 0;
+
+        foreach ($rawWords as $raw) {
+            $check = WordNormalizer::validateFormat($raw, 2, 32);
+            if (!$check['ok']) {
+                $skipped++;
+                continue;
+            }
+            $key = $check['normalized'];
+            if (isset($dict[$key])) {
+                $skipped++;
+                continue;
+            }
+            $dict[$key] = true;
+            $toAppend[] = mb_strtolower($check['display'], 'UTF-8');
+        }
+
+        if (!empty($toAppend)) {
+            $content = "\n" . implode("\n", $toAppend) . "\n";
+            if (file_put_contents($path, $content, FILE_APPEND | LOCK_EX) === false) {
+                throw new \RuntimeException('No se pudo escribir en database/words_es.txt. Verificá permisos.');
+            }
+            self::$words = null;
+        }
+
+        return [
+            'added' => count($toAppend),
+            'skipped' => $skipped,
+            'total' => self::wordCount(),
+        ];
+    }
 }

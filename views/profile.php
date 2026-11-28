@@ -32,6 +32,9 @@ $stats = $summary['stats'];
       </div>
 
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <?php if (($user['role'] ?? 'player') === 'admin'): ?>
+          <a href="/admin/diccionario" class="lx-btn lx-btn-indigo lx-btn-sm">📚 Diccionario</a>
+        <?php endif; ?>
         <?php if ((int) $user['is_guest'] === 1 && $googleReady): ?>
           <a href="/auth/google" class="lx-btn lx-btn-amber lx-btn-sm">🔐 Vincular con Google</a>
         <?php endif; ?>
@@ -75,6 +78,23 @@ $stats = $summary['stats'];
     </div>
   </section>
 
+  <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+    <div class="lx-card-soft" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+      <span class="lx-hint" style="font-weight:800;">🏅 Palabra más larga</span>
+      <strong style="font-size:1rem;">
+        <?php if (!empty($summary['longest_word'])): ?>
+          <?= Response::e($summary['longest_word']['original_text']) ?> <span class="lx-hint">(<?= (int) $summary['longest_word']['letter_count'] ?>)</span>
+        <?php else: ?>
+          —
+        <?php endif; ?>
+      </strong>
+    </div>
+    <div class="lx-card-soft" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+      <span class="lx-hint" style="font-weight:800;">⚡ Récord en una ronda</span>
+      <strong class="tabular-nums" style="font-size:1rem;"><?= (int) ($summary['best_round_words'] ?? 0) ?> palabras</strong>
+    </div>
+  </section>
+
   <section class="lx-card">
     <h2 style="margin:0 0 12px;font-size:1.15rem;font-weight:900;">Logros e insignias</h2>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;">
@@ -104,7 +124,7 @@ $stats = $summary['stats'];
       <div class="lx-table-wrap">
         <table class="lx-table">
           <thead>
-            <tr><th>Fecha</th><th>Sala</th><th>Puesto</th><th>Rondas</th><th>Palabras</th><th>Puntos</th><th>Recompensa</th></tr>
+            <tr><th>Fecha</th><th>Sala</th><th>Puesto</th><th>Rondas</th><th>Palabras</th><th>Puntos</th><th>Recompensa</th><th></th></tr>
           </thead>
           <tbody>
             <?php foreach ($history as $h): ?>
@@ -123,6 +143,7 @@ $stats = $summary['stats'];
                 <td class="tabular-nums"><?= (int) $h['valid_word_count'] ?></td>
                 <td class="tabular-nums"><?= (int) $h['competitive_points'] ?></td>
                 <td class="tabular-nums">+<?= (int) $h['experience_earned'] ?> XP <?= (int) $h['stars_earned'] > 0 ? '· +' . (int) $h['stars_earned'] . ' ★' : '' ?></td>
+                <td><button type="button" class="lx-btn lx-btn-cream lx-btn-sm" data-match-detail="<?= (int) $h['match_id'] ?>">Ver</button></td>
               </tr>
             <?php endforeach; ?>
           </tbody>
@@ -131,3 +152,11 @@ $stats = $summary['stats'];
     <?php endif; ?>
   </section>
 </div>
+
+<dialog id="history-detail-dialog" closedby="any" aria-labelledby="history-detail-title">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+    <h1 id="history-detail-title" style="margin:0;font-size:1.2rem;font-weight:900;">Tus palabras en la partida</h1>
+    <button type="button" class="lx-btn-icon" command="close" commandfor="history-detail-dialog" data-close-dialog aria-label="Cerrar">✕</button>
+  </div>
+  <div id="history-detail-body" style="max-height:55vh;overflow-y:auto;">Cargando...</div>
+</dialog>

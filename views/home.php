@@ -410,6 +410,36 @@ $roomCfg = $config['room'];
       </div>
 
       <div class="lx-field">
+        <label for="room-theme" class="lx-label">Temática de la sala</label>
+        <input id="room-theme" name="theme_topic" list="lx-theme-presets" maxlength="45" placeholder="Libre (o elegí / escribí un tema)" class="lx-input">
+        <datalist id="lx-theme-presets">
+          <?php foreach ($roomCfg['themes'] as $val => $label): ?>
+            <?php if ($val !== ''): ?>
+              <option value="<?= Response::e($val) ?>"><?= Response::e($label) ?></option>
+            <?php endif; ?>
+          <?php endforeach; ?>
+        </datalist>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="lx-field">
+          <label for="room-dice-control" class="lx-label">Control de dados</label>
+          <select id="room-dice-control" name="dice_control_enabled" class="lx-select">
+            <option value="0" selected>🎲 Sin control (rápido)</option>
+            <option value="1">🛡️ Validar letras de dados</option>
+          </select>
+        </div>
+
+        <div class="lx-field">
+          <label for="room-unique-words" class="lx-label">Palabras repetidas</label>
+          <select id="room-unique-words" name="unique_words_mode" class="lx-select">
+            <option value="0" selected>✓ Todos suman</option>
+            <option value="1">✨ Palabras únicas</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="lx-field">
         <label for="room-sound" class="lx-label">Sonido de cuenta regresiva</label>
         <select id="room-sound" name="sound_enabled" class="lx-select">
           <option value="1" selected>🔊 Con sonido (últimos 10 seg)</option>
@@ -472,6 +502,24 @@ $roomCfg = $config['room'];
               <option value="<?= Response::e($key) ?>" <?= $key === $roomCfg['default_validation_mode'] ? 'selected' : '' ?>><?= Response::e($label . $suffix) ?></option>
             <?php endforeach; ?>
           </select>
+        </div>
+
+        <div class="lx-field">
+          <label for="practice-theme" class="lx-label">Temática</label>
+          <input id="practice-theme" name="theme_topic" list="lx-theme-presets" maxlength="45" placeholder="Libre (o elegí un tema)" class="lx-input">
+        </div>
+
+        <div class="lx-field">
+          <label for="practice-dice-mode" class="lx-label">Control de dados</label>
+          <select id="practice-dice-mode" name="dice_control_enabled" class="lx-select">
+            <option value="0" selected>🎲 Sin control (rápido)</option>
+            <option value="1">🛡️ Validar contra letras de mis dados</option>
+          </select>
+        </div>
+
+        <div id="practice-dice-wrap" class="lx-field" hidden>
+          <label for="practice-dice-letters" class="lx-label">Letras que salieron en tus dados</label>
+          <input id="practice-dice-letters" name="dice_letters" type="text" maxlength="30" placeholder="Ej: A E L O R S T" class="lx-input lx-input-code">
         </div>
 
         <div class="lx-field">
