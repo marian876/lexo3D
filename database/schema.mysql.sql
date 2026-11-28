@@ -138,6 +138,16 @@ CREATE TABLE IF NOT EXISTS words (
   CONSTRAINT fk_words_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS word_rejections (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  word_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL,
+  UNIQUE KEY uq_word_reject_user (word_id, user_id),
+  CONSTRAINT fk_word_rejections_word FOREIGN KEY (word_id) REFERENCES words(id) ON DELETE CASCADE,
+  CONSTRAINT fk_word_rejections_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS round_results (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   round_id INT UNSIGNED NOT NULL,

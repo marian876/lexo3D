@@ -1279,6 +1279,16 @@ a {
   opacity: 0.75;
 }
 
+.lx-word-chip.is-disputed {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.65);
+}
+
+.lx-word-chip.is-disputed .lx-word-pts {
+  background: var(--lx-amber);
+  color: #1F2937;
+}
+
 .lx-word-pts {
   background: var(--lx-emerald);
   color: #FFFFFF;

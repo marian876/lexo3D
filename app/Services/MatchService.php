@@ -443,6 +443,8 @@ final class MatchService
     public static function toggleWordRejection(int $roundId, int $wordId, int $actorUserId, array $config): void
     {
         $pdo = Database::connection();
+        RoomService::ensureRoomSchemaColumns($pdo);
+
         $stmt = $pdo->prepare(
             'SELECT r.id, r.match_id, r.status, m.status AS match_status, m.room_id, m.scoring_mode_snapshot
              FROM rounds r
@@ -456,12 +458,12 @@ final class MatchService
             throw new RuntimeException('Ronda no encontrada.');
         }
         if ($info['status'] !== 'finished') {
-            throw new RuntimeException('Las palabras solo se pueden rechazar al terminar la ronda.');
+            throw new RuntimeException('Las palabras solo se pueden reclamar al terminar la ronda.');
         }
 
-        // Verificar que quien rechaza pertenezca a la partida
+        $matchId = (int) $info['match_id'];
         $mpCheck = $pdo->prepare('SELECT 1 FROM match_players WHERE match_id = ? AND user_id = ? LIMIT 1');
-        $mpCheck->execute([(int) $info['match_id'], $actorUserId]);
+        $mpCheck->execute([$matchId, $actorUserId]);
         if (!$mpCheck->fetchColumn()) {
             throw new RuntimeException('No pertenecés a esta sala.');
         }
@@ -473,24 +475,75 @@ final class MatchService
             throw new RuntimeException('Palabra no encontrada.');
         }
 
-        if ((int) $word['user_id'] === $actorUserId) {
-            throw new RuntimeException('Solo los contrarios pueden rechazar o restaurar tus palabras.');
+        $wordOwnerId = (int) $word['user_id'];
+        if ($word['validation_status'] === 'rejected' && !in_array($word['rejection_reason'], ['Rechazada por consenso', 'Rechazada por los contrarios', null], true)) {
+            throw new RuntimeException('Esta palabra fue rechazada por las reglas de la sala.');
         }
 
-        $newStatus = $word['validation_status'] === 'valid' ? 'rejected' : 'valid';
-        $reason = $newStatus === 'rejected' ? 'Rechazada por los contrarios' : null;
-        $newPoints = $newStatus === 'valid'
-            ? self::calculateWordPoints((int) $word['letter_count'], (string) $info['scoring_mode_snapshot'], $config)
-            : 0;
+        $countStmt = $pdo->prepare('SELECT COUNT(*) FROM match_players WHERE match_id = ?');
+        $countStmt->execute([$matchId]);
+        $totalPlayers = max(1, (int) $countStmt->fetchColumn());
+        $rivalsCount = max(1, $totalPlayers - 1);
+        $requiredRivalVotes = (int) floor($rivalsCount / 2) + 1;
 
+        $existingStmt = $pdo->prepare('SELECT id, user_id FROM word_rejections WHERE word_id = ?');
+        $existingStmt->execute([$wordId]);
+        $existingRows = $existingStmt->fetchAll();
+
+        $actorVoted = false;
+        $rivalVotesBefore = 0;
+        foreach ($existingRows as $er) {
+            $uid = (int) $er['user_id'];
+            if ($uid === $actorUserId) {
+                $actorVoted = true;
+            }
+            if ($uid !== $wordOwnerId) {
+                $rivalVotesBefore++;
+            }
+        }
+
+        if ($actorUserId === $wordOwnerId && !$actorVoted && $rivalVotesBefore === 0) {
+            throw new RuntimeException('Solo podés aceptar un rechazo si otro jugador reclamó tu palabra.');
+        }
+
+        $now = Database::nowUtc();
         $pdo->beginTransaction();
         try {
+            if ($actorVoted) {
+                $pdo->prepare('DELETE FROM word_rejections WHERE word_id = ? AND user_id = ?')
+                    ->execute([$wordId, $actorUserId]);
+            } else {
+                $pdo->prepare('INSERT INTO word_rejections (word_id, user_id, created_at) VALUES (?, ?, ?)')
+                    ->execute([$wordId, $actorUserId, $now]);
+            }
+
+            $afterStmt = $pdo->prepare('SELECT user_id FROM word_rejections WHERE word_id = ?');
+            $afterStmt->execute([$wordId]);
+            $afterIds = array_map('intval', $afterStmt->fetchAll(\PDO::FETCH_COLUMN));
+
+            $authorAccepted = in_array($wordOwnerId, $afterIds, true);
+            $rivalVotesAfter = count(array_filter($afterIds, static fn (int $uid): bool => $uid !== $wordOwnerId));
+
+            // Si el único rival retiró su reclamo, también limpiamos una eventual aceptación previa del autor
+            if ($rivalVotesAfter === 0 && $authorAccepted) {
+                $pdo->prepare('DELETE FROM word_rejections WHERE word_id = ? AND user_id = ?')
+                    ->execute([$wordId, $wordOwnerId]);
+                $authorAccepted = false;
+            }
+
+            $shouldReject = $authorAccepted || ($rivalsCount >= 2 && $rivalVotesAfter >= $requiredRivalVotes);
+            $newStatus = $shouldReject ? 'rejected' : 'valid';
+            $reason = $shouldReject ? 'Rechazada por consenso' : null;
+            $newPoints = $shouldReject
+                ? 0
+                : self::calculateWordPoints((int) $word['letter_count'], (string) $info['scoring_mode_snapshot'], $config);
+
             $pdo->prepare('UPDATE words SET validation_status = ?, rejection_reason = ?, points_awarded = ? WHERE id = ?')
                 ->execute([$newStatus, $reason, $newPoints, $wordId]);
 
-            self::recalculateRoundAndMatchTotals($pdo, (int) $info['match_id'], $roundId);
+            self::recalculateRoundAndMatchTotals($pdo, $matchId, $roundId);
             if ($info['match_status'] === 'finished') {
-                self::recalculateFinishedMatchPositions($pdo, (int) $info['match_id']);
+                self::recalculateFinishedMatchPositions($pdo, $matchId);
             }
             $pdo->commit();
         } catch (\Throwable $e) {
@@ -807,6 +860,8 @@ final class MatchService
     public static function getRoundResultsWithWords(int $roundId): array
     {
         $pdo = Database::connection();
+        RoomService::ensureRoomSchemaColumns($pdo);
+
         $stmt = $pdo->prepare(
             'SELECT rr.*, u.display_name, u.avatar_url, u.avatar_color
              FROM round_results rr
@@ -817,6 +872,10 @@ final class MatchService
         $stmt->execute([$roundId]);
         $rows = $stmt->fetchAll();
 
+        $totalPlayers = max(1, count($rows));
+        $rivalsCount = max(1, $totalPlayers - 1);
+        $requiredRivalVotes = $rivalsCount <= 1 ? 1 : ((int) floor($rivalsCount / 2) + 1);
+
         $wStmt = $pdo->prepare(
             'SELECT id, user_id, original_text, letter_count, points_awarded, validation_status, rejection_reason
              FROM words WHERE round_id = ? ORDER BY points_awarded DESC, id ASC'
@@ -824,9 +883,48 @@ final class MatchService
         $wStmt->execute([$roundId]);
         $allWords = $wStmt->fetchAll();
 
+        $votesByWord = [];
+        if ($allWords) {
+            $wordIds = array_map(static fn (array $w): int => (int) $w['id'], $allWords);
+            $placeholders = implode(',', array_fill(0, count($wordIds), '?'));
+            $vStmt = $pdo->prepare(
+                "SELECT wr.word_id, wr.user_id, u.display_name
+                 FROM word_rejections wr
+                 JOIN users u ON u.id = wr.user_id
+                 WHERE wr.word_id IN ({$placeholders})"
+            );
+            $vStmt->execute($wordIds);
+            foreach ($vStmt->fetchAll() as $v) {
+                $votesByWord[(int) $v['word_id']][] = [
+                    'user_id' => (int) $v['user_id'],
+                    'display_name' => (string) $v['display_name'],
+                ];
+            }
+        }
+
         $wordsByUser = [];
         foreach ($allWords as $w) {
-            $wordsByUser[(int) $w['user_id']][] = $w;
+            $wid = (int) $w['id'];
+            $ownerId = (int) $w['user_id'];
+            $votes = $votesByWord[$wid] ?? [];
+            $voterIds = [];
+            $rivalNames = [];
+            $authorAccepted = false;
+            foreach ($votes as $v) {
+                $voterIds[] = $v['user_id'];
+                if ($v['user_id'] === $ownerId) {
+                    $authorAccepted = true;
+                } else {
+                    $rivalNames[] = $v['display_name'];
+                }
+            }
+            $w['reject_voter_ids'] = $voterIds;
+            $w['rival_votes'] = count($rivalNames);
+            $w['rival_names'] = $rivalNames;
+            $w['required_votes'] = $requiredRivalVotes;
+            $w['author_accepted'] = $authorAccepted;
+            $w['is_2p_claim'] = $rivalsCount <= 1;
+            $wordsByUser[$ownerId][] = $w;
         }
 
         foreach ($rows as &$r) {

@@ -192,11 +192,12 @@ assertTrue(count($allWords) === 1 && count($allWords[0]['players']) === 2, 'Debe
 $hostWordId = (int) $w1['id'];
 assertThrows(fn () => MatchService::toggleWordRejection((int) $round['id'], $hostWordId, (int) $host['id'], $config), 'Un jugador no puede rechazar su propia palabra');
 
-// Un contrario (guest2) sí puede rechazar la palabra del host al final de la partida
+// Un contrario (guest2) reclama la palabra del host y el host confirma el rechazo
 MatchService::toggleWordRejection((int) $round['id'], $hostWordId, (int) $guest2['id'], $config);
+MatchService::toggleWordRejection((int) $round['id'], $hostWordId, (int) $host['id'], $config);
 $updatedStandings = MatchService::getMatchStandings((int) $match['id']);
 $hostAfterReject = array_values(array_filter($updatedStandings, fn ($s) => (int) $s['user_id'] === (int) $host['id']))[0];
-assertTrue((int) $hostAfterReject['valid_word_count'] === 1, 'Al rechazar un contrario la palabra, el conteo válido del host debe bajar a 1');
+assertTrue((int) $hostAfterReject['valid_word_count'] === 1, 'Al confirmar el rechazo en 2P, el conteo válido del host debe bajar a 1');
 
 // 10. Control de dados sin IA + Palabras únicas + Temática
 $diceRoom = RoomService::createRoom((int) $host['id'], [
@@ -287,5 +288,55 @@ RoomService::leaveRoom((int) $remoteRoom['id'], (int) $host['id']);
 RoomService::leaveRoom((int) $remoteRoom['id'], (int) $guest2['id']);
 assertTrue(!is_file($dummyPhotoFile), 'Al salir todos de la mesa, la foto debe borrarse del disco');
 assertTrue(MatchService::getRoundPhotoPath((int) $remoteRound['id'], (int) $host['id']) === null, 'La ruta de foto debe quedar limpia en la base');
+
+// 15. Consenso para rechazar palabras (2 jugadores vs 3 jugadores)
+$voteRoom2p = RoomService::createRoom((int) $host['id'], [
+    'name' => 'Consenso 2P',
+    'round_count' => 1,
+    'round_duration_seconds' => 60,
+    'min_word_length' => 3,
+], $config);
+RoomService::joinRoom((int) $guest2['id'], $voteRoom2p['code']);
+$voteMatch2p = MatchService::startMatch((int) $voteRoom2p['id'], (int) $host['id'], $config);
+$voteRound2p = MatchService::getLatestRoundForMatch((int) $voteMatch2p['id']);
+$w2p = MatchService::submitWord((int) $voteRound2p['id'], (int) $host['id'], 'MESA', $config);
+MatchService::closeRound((int) $voteRound2p['id'], $config);
+
+// En 2P, el reclamo del rival deja la palabra válida hasta que el autor acepte
+MatchService::toggleWordRejection((int) $voteRound2p['id'], (int) $w2p['id'], (int) $guest2['id'], $config);
+$res2pAfterClaim = MatchService::getRoundResultsWithWords((int) $voteRound2p['id']);
+$hostRes2p = array_values(array_filter($res2pAfterClaim, fn ($r) => (int) $r['user_id'] === (int) $host['id']))[0];
+assertTrue($hostRes2p['words'][0]['validation_status'] === 'valid' && (int) $hostRes2p['words'][0]['rival_votes'] === 1, 'En 2P el reclamo queda pendiente hasta que el autor acepte');
+
+// El autor acepta el rechazo -> pasa a rejected
+MatchService::toggleWordRejection((int) $voteRound2p['id'], (int) $w2p['id'], (int) $host['id'], $config);
+$res2pAfterAccept = MatchService::getRoundResultsWithWords((int) $voteRound2p['id']);
+$hostRes2pAcc = array_values(array_filter($res2pAfterAccept, fn ($r) => (int) $r['user_id'] === (int) $host['id']))[0];
+assertTrue($hostRes2pAcc['words'][0]['validation_status'] === 'rejected', 'En 2P al aceptar el autor la palabra queda rechazada');
+
+// En 3P, se anula por mayoría de rivales (2 de 2 rivales) sin necesitar al autor
+$guest3 = AuthService::loginAsGuest('Sofía');
+$voteRoom3p = RoomService::createRoom((int) $host['id'], [
+    'name' => 'Consenso 3P',
+    'round_count' => 1,
+    'round_duration_seconds' => 60,
+    'min_word_length' => 3,
+], $config);
+RoomService::joinRoom((int) $guest2['id'], $voteRoom3p['code']);
+RoomService::joinRoom((int) $guest3['id'], $voteRoom3p['code']);
+$voteMatch3p = MatchService::startMatch((int) $voteRoom3p['id'], (int) $host['id'], $config);
+$voteRound3p = MatchService::getLatestRoundForMatch((int) $voteMatch3p['id']);
+$w3p = MatchService::submitWord((int) $voteRound3p['id'], (int) $host['id'], 'CASA', $config);
+MatchService::closeRound((int) $voteRound3p['id'], $config);
+
+MatchService::toggleWordRejection((int) $voteRound3p['id'], (int) $w3p['id'], (int) $guest2['id'], $config);
+$res3pOne = MatchService::getRoundResultsWithWords((int) $voteRound3p['id']);
+$hostRes3pOne = array_values(array_filter($res3pOne, fn ($r) => (int) $r['user_id'] === (int) $host['id']))[0];
+assertTrue($hostRes3pOne['words'][0]['validation_status'] === 'valid', 'En 3P un solo voto de rival no alcanza mayoría');
+
+MatchService::toggleWordRejection((int) $voteRound3p['id'], (int) $w3p['id'], (int) $guest3['id'], $config);
+$res3pTwo = MatchService::getRoundResultsWithWords((int) $voteRound3p['id']);
+$hostRes3pTwo = array_values(array_filter($res3pTwo, fn ($r) => (int) $r['user_id'] === (int) $host['id']))[0];
+assertTrue($hostRes3pTwo['words'][0]['validation_status'] === 'rejected', 'En 3P la mayoría de rivales anula la palabra automáticamente');
 
 echo "ALL TESTS PASSED ({$passed} assertions)\n";

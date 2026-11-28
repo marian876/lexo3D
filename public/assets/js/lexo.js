@@ -1093,12 +1093,39 @@
             const isOpponent = Number(r.user_id) !== myId;
             const wordsHtml = (r.words || []).map((w) => {
               const rej = w.validation_status === 'rejected';
+              const rivalVotes = Number(w.rival_votes || 0);
+              const reqVotes = Number(w.required_votes || 1);
+              const is2p = Boolean(w.is_2p_claim);
+              const iVoted = Array.isArray(w.reject_voter_ids) && w.reject_voter_ids.map(Number).includes(myId);
+              const disputed = !rej && rivalVotes > 0;
+              const cls = rej ? 'is-rejected' : (disputed ? 'is-disputed' : '');
+
               if (isOpponent) {
-                return `<button type="button" data-toggle-word="${w.id}" data-round-id="${round.id}" title="${rej ? 'Tocá para restaurar palabra' : 'Tocá para rechazar si usó letras que no estaban en los dados'}" class="lx-word-chip ${rej ? 'is-rejected' : ''}" style="cursor:pointer;">
-                  ${esc(w.original_text)} <span class="lx-word-pts">${rej ? '✕' : `+${w.points_awarded}`}</span>
+                let badge = `+${w.points_awarded}`;
+                let title = 'Tocá para reclamar si usó letras que no estaban en los dados';
+                if (rej) {
+                  badge = '✕';
+                  title = iVoted ? 'Tocá para retirar tu voto de rechazo' : 'Palabra rechazada';
+                } else if (disputed) {
+                  badge = is2p ? '⚠️ Reclamada' : `⚠️ ${rivalVotes}/${reqVotes}`;
+                  title = iVoted ? 'Tocá para retirar tu reclamo' : 'Tocá para apoyar el rechazo';
+                }
+                return `<button type="button" data-toggle-word="${w.id}" data-round-id="${round.id}" title="${esc(title)}" class="lx-word-chip ${cls}" style="cursor:pointer;">
+                  ${esc(w.original_text)} <span class="lx-word-pts">${badge}</span>
                 </button>`;
               }
-              return `<span class="lx-word-chip ${rej ? 'is-rejected' : ''}">${esc(w.original_text)} <span class="lx-word-pts">${rej ? '✕' : `+${w.points_awarded}`}</span></span>`;
+
+              if (disputed) {
+                return `<button type="button" data-toggle-word="${w.id}" data-round-id="${round.id}" title="Reclamada: tocá para aceptar que es incorrecta" class="lx-word-chip is-disputed" style="cursor:pointer;">
+                  ${esc(w.original_text)} <span class="lx-word-pts">⚠️ Aceptar rechazo</span>
+                </button>`;
+              }
+              if (rej && w.author_accepted) {
+                return `<button type="button" data-toggle-word="${w.id}" data-round-id="${round.id}" title="Tocá para deshacer tu aceptación" class="lx-word-chip is-rejected" style="cursor:pointer;">
+                  ${esc(w.original_text)} <span class="lx-word-pts">✕</span>
+                </button>`;
+              }
+              return `<span class="lx-word-chip ${cls}">${esc(w.original_text)} <span class="lx-word-pts">${rej ? '✕' : `+${w.points_awarded}`}</span></span>`;
             }).join('');
 
             return `
@@ -1120,7 +1147,7 @@
           }).join('')}
         </div>
 
-        <div class="lx-hint" style="text-align:center;">💡 Si un contrario usó letras que no estaban en los dados, tocá su palabra para rechazarla.</div>
+        <div class="lx-hint" style="text-align:center;">💡 Tocá una palabra rival para reclamarla. Con 2 jugadores la confirma el autor; con 3 o más se anula por mayoría.</div>
 
         <div style="display:flex;flex-direction:column;gap:10px;">
           ${s.is_host && Number(m.dice_control_snapshot ?? 0) === 1 ? `

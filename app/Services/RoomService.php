@@ -411,5 +411,29 @@ final class RoomService
                 $pdo->exec("ALTER TABLE {$table} ADD COLUMN {$col} {$def}");
             }
         }
+
+        if ($isMysql) {
+            $pdo->exec(
+                'CREATE TABLE IF NOT EXISTS word_rejections (
+                  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                  word_id INT UNSIGNED NOT NULL,
+                  user_id INT UNSIGNED NOT NULL,
+                  created_at DATETIME NOT NULL,
+                  UNIQUE KEY uq_word_reject_user (word_id, user_id),
+                  CONSTRAINT fk_word_rejections_word FOREIGN KEY (word_id) REFERENCES words(id) ON DELETE CASCADE,
+                  CONSTRAINT fk_word_rejections_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+            );
+        } else {
+            $pdo->exec(
+                'CREATE TABLE IF NOT EXISTS word_rejections (
+                  id INTEGER PRIMARY KEY AUTOINCREMENT,
+                  word_id INTEGER NOT NULL REFERENCES words(id) ON DELETE CASCADE,
+                  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                  created_at TEXT NOT NULL,
+                  UNIQUE (word_id, user_id)
+                )'
+            );
+        }
     }
 }
