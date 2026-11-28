@@ -58,7 +58,7 @@ final class AuthService
         return self::currentUser() ?? [];
     }
 
-    public static function updateDisplayName(int $userId, string $displayName): string
+    public static function updateDisplayName(int $userId, string $displayName, ?bool $showInRanking = null): string
     {
         $clean = self::sanitizeDisplayName($displayName);
         if (mb_strlen($clean, 'UTF-8') < 2) {
@@ -66,8 +66,14 @@ final class AuthService
         }
 
         $pdo = Database::connection();
-        $stmt = $pdo->prepare('UPDATE users SET display_name = ?, updated_at = ? WHERE id = ?');
-        $stmt->execute([$clean, Database::nowUtc(), $userId]);
+        RoomService::ensureRoomSchemaColumns($pdo);
+        if ($showInRanking === null) {
+            $stmt = $pdo->prepare('UPDATE users SET display_name = ?, updated_at = ? WHERE id = ?');
+            $stmt->execute([$clean, Database::nowUtc(), $userId]);
+        } else {
+            $stmt = $pdo->prepare('UPDATE users SET display_name = ?, show_in_ranking = ?, updated_at = ? WHERE id = ?');
+            $stmt->execute([$clean, $showInRanking ? 1 : 0, Database::nowUtc(), $userId]);
+        }
         return $clean;
     }
 

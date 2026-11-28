@@ -245,4 +245,14 @@ assertTrue(count($detail) === 2, 'El detalle de historial debe devolver las pala
 $dictRes = DictionaryService::appendWords(['camino', '123']);
 assertTrue($dictRes['added'] === 0 && $dictRes['skipped'] === 2, 'appendWords debe omitir palabras ya existentes o inválidas');
 
+// 13. Preferencia de privacidad: elegir aparecer o no en el Ranking público
+$regUserId = (int) $pdo->query("SELECT id FROM users WHERE display_name = 'RegistradoNuevo' LIMIT 1")->fetchColumn();
+AuthService::updateDisplayName($regUserId, 'RegistradoNuevo', false);
+$boardHidden = array_column(StatsService::getLeaderboard('points'), 'display_name');
+assertTrue(!in_array('RegistradoNuevo', $boardHidden, true), 'Si desactiva show_in_ranking, no debe aparecer en el ranking');
+
+AuthService::updateDisplayName($regUserId, 'RegistradoNuevo', true);
+$boardShown = array_column(StatsService::getLeaderboard('points'), 'display_name');
+assertTrue(in_array('RegistradoNuevo', $boardShown, true), 'Si reactiva show_in_ranking, vuelve a aparecer en el ranking');
+
 echo "ALL TESTS PASSED ({$passed} assertions)\n";

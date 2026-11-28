@@ -123,6 +123,7 @@ final class StatsService
         };
 
         $pdo = Database::connection();
+        RoomService::ensureRoomSchemaColumns($pdo);
         // Privacidad (lexo.md §8.14): nunca exponer email ni google_sub en rankings públicos
         $stmt = $pdo->prepare(
             "SELECT u.id, u.display_name, u.avatar_url, u.avatar_color, u.is_guest,
@@ -135,7 +136,7 @@ final class StatsService
                     COALESCE(ps.best_win_streak, 0) AS best_win_streak
              FROM users u
              LEFT JOIN player_stats ps ON ps.user_id = u.id
-             WHERE u.status = 'active' AND (u.is_guest = 0 OR COALESCE(ps.matches_played, 0) > 0)
+             WHERE u.status = 'active' AND COALESCE(u.show_in_ranking, 1) = 1 AND (u.is_guest = 0 OR COALESCE(ps.matches_played, 0) > 0)
              ORDER BY {$column} DESC, COALESCE(ps.matches_won, 0) DESC, COALESCE(ps.stars_total, 0) DESC, u.created_at ASC
              LIMIT ?"
         );

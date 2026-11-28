@@ -49,13 +49,19 @@ $stats = $summary['stats'];
       <div class="lx-progress-fill" style="width:<?= (int) $summary['level_progress_pct'] ?>%;background:linear-gradient(90deg,var(--lx-indigo),var(--lx-emerald));"></div>
     </div>
 
-    <form action="/auth/profile" method="post" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+    <form action="/auth/profile" method="post" style="display:flex;flex-direction:column;gap:12px;">
       <input type="hidden" name="csrf_token" value="<?= Response::e($csrf) ?>">
-      <div class="lx-field" style="flex:1;min-width:200px;">
-        <label for="profile-nick" class="lx-label">Cambiar apodo visible</label>
-        <input id="profile-nick" name="display_name" type="text" required minlength="2" maxlength="28" value="<?= Response::e($user['display_name']) ?>" class="lx-input">
+      <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+        <div class="lx-field" style="flex:1;min-width:200px;">
+          <label for="profile-nick" class="lx-label">Cambiar apodo visible</label>
+          <input id="profile-nick" name="display_name" type="text" required minlength="2" maxlength="28" value="<?= Response::e($user['display_name']) ?>" class="lx-input">
+        </div>
+        <button type="submit" class="lx-btn lx-btn-indigo" style="height:49px;">Guardar cambios</button>
       </div>
-      <button type="submit" class="lx-btn lx-btn-indigo" style="height:49px;">Guardar apodo</button>
+      <label class="lx-card-soft" style="display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;font-weight:800;">
+        <span>🏆 Aparecer en el Ranking público</span>
+        <input type="checkbox" name="show_in_ranking" value="1" <?= ((int) ($user['show_in_ranking'] ?? 1)) === 1 ? 'checked' : '' ?> style="width:20px;height:20px;">
+      </label>
     </form>
   </section>
 

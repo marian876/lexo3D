@@ -379,6 +379,7 @@ final class RoomService
     {
         $isMysql = Database::driver() === 'mysql';
         $migrations = [
+            ['users', 'show_in_ranking', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 1' : 'INTEGER NOT NULL DEFAULT 1'],
             ['rooms', 'sound_enabled', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 1' : 'INTEGER NOT NULL DEFAULT 1'],
             ['rooms', 'dice_control_enabled', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'],
             ['rooms', 'unique_words_mode', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'],

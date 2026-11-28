@@ -77,8 +77,9 @@ final class AuthController
         }
 
         try {
-            AuthService::updateDisplayName((int) $user['id'], (string) ($_POST['display_name'] ?? ''));
-            Session::flash('success', 'Apodo actualizado.');
+            $showInRanking = isset($_POST['show_in_ranking']) && $_POST['show_in_ranking'] === '1';
+            AuthService::updateDisplayName((int) $user['id'], (string) ($_POST['display_name'] ?? ''), $showInRanking);
+            Session::flash('success', 'Preferencias de perfil guardadas.');
         } catch (\Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
