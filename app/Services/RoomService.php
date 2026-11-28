@@ -276,6 +276,12 @@ final class RoomService
                 }
             }
             $pdo->commit();
+
+            $activeStmt = $pdo->prepare('SELECT COUNT(*) FROM room_players WHERE room_id = ? AND status = ?');
+            $activeStmt->execute([$roomId, 'active']);
+            if ((int) $activeStmt->fetchColumn() === 0) {
+                MatchService::deleteRoomPhotos($roomId);
+            }
         } catch (\Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();

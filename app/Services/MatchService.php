@@ -655,6 +655,7 @@ final class MatchService
                 ->execute(['finished', $now, (int) $match['room_id']]);
 
             $pdo->commit();
+            self::deleteMatchPhotos($matchId);
         } catch (\Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
@@ -673,6 +674,55 @@ final class MatchService
             throw new RuntimeException('Solo el anfitrión puede preparar la revancha.');
         }
         $pdo->prepare('UPDATE rooms SET status = ?, finished_at = NULL WHERE id = ?')->execute(['waiting', $roomId]);
+        self::deleteRoomPhotos($roomId);
+    }
+
+    public static function deleteMatchPhotos(int $matchId): void
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('SELECT id, dice_photo_path FROM rounds WHERE match_id = ? AND dice_photo_path IS NOT NULL');
+        $stmt->execute([$matchId]);
+        $rows = $stmt->fetchAll();
+        if (!$rows) {
+            return;
+        }
+
+        $uploadDir = dirname(__DIR__, 2) . '/storage/uploads/rounds';
+        foreach ($rows as $row) {
+            $path = $uploadDir . '/' . basename((string) $row['dice_photo_path']);
+            if (is_file($path)) {
+                @unlink($path);
+            }
+        }
+        $pdo->prepare('UPDATE rounds SET dice_photo_path = NULL WHERE match_id = ?')->execute([$matchId]);
+    }
+
+    public static function deleteRoomPhotos(int $roomId): void
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            'SELECT r.id, r.dice_photo_path
+             FROM rounds r
+             JOIN matches m ON m.id = r.match_id
+             WHERE m.room_id = ? AND r.dice_photo_path IS NOT NULL'
+        );
+        $stmt->execute([$roomId]);
+        $rows = $stmt->fetchAll();
+        if (!$rows) {
+            return;
+        }
+
+        $uploadDir = dirname(__DIR__, 2) . '/storage/uploads/rounds';
+        $ids = [];
+        foreach ($rows as $row) {
+            $path = $uploadDir . '/' . basename((string) $row['dice_photo_path']);
+            if (is_file($path)) {
+                @unlink($path);
+            }
+            $ids[] = (int) $row['id'];
+        }
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $pdo->prepare("UPDATE rounds SET dice_photo_path = NULL WHERE id IN ({$placeholders})")->execute($ids);
     }
 
     public static function getLatestMatchForRoom(int $roomId): ?array

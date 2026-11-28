@@ -275,4 +275,17 @@ assertTrue(!array_key_exists('dice_photo_path', $remoteState['round']), 'El esta
 assertTrue(MatchService::getRoundPhotoPath((int) $remoteRound['id'], (int) $guest2['id']) === 'rounds/test_dice.jpg', 'Un jugador de la sala puede acceder a la foto');
 assertTrue(MatchService::getRoundPhotoPath((int) $remoteRound['id'], $regUserId) === null, 'Un usuario ajeno a la sala no puede acceder a la foto');
 
+// Verificar borrado automático de fotos al cerrar/abandonar la sala
+$dummyPhotoDir = $rootPath . '/storage/uploads/rounds';
+if (!is_dir($dummyPhotoDir)) {
+    mkdir($dummyPhotoDir, 0755, true);
+}
+$dummyPhotoFile = $dummyPhotoDir . '/test_dice.jpg';
+file_put_contents($dummyPhotoFile, 'dummy-jpg');
+assertTrue(is_file($dummyPhotoFile), 'El archivo temporal de prueba debe existir antes de cerrar la sala');
+RoomService::leaveRoom((int) $remoteRoom['id'], (int) $host['id']);
+RoomService::leaveRoom((int) $remoteRoom['id'], (int) $guest2['id']);
+assertTrue(!is_file($dummyPhotoFile), 'Al salir todos de la mesa, la foto debe borrarse del disco');
+assertTrue(MatchService::getRoundPhotoPath((int) $remoteRound['id'], (int) $host['id']) === null, 'La ruta de foto debe quedar limpia en la base');
+
 echo "ALL TESTS PASSED ({$passed} assertions)\n";
