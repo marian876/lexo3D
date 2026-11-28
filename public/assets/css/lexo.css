@@ -248,6 +248,12 @@ a {
   gap: 8px;
 }
 
+@media (display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay) {
+  #install-app {
+    display: none !important;
+  }
+}
+
 .lx-user-pill {
   display: inline-flex;
   align-items: center;

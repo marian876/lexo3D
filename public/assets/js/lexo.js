@@ -16,16 +16,32 @@
 
   const installButton = document.getElementById('install-app');
   const installStatus = document.getElementById('install-status');
+  const standaloneQuery = window.matchMedia('(display-mode: standalone)');
+  const isAlreadyInstalled = () =>
+    standaloneQuery.matches ||
+    window.matchMedia('(display-mode: minimal-ui)').matches ||
+    window.matchMedia('(display-mode: window-controls-overlay)').matches ||
+    window.navigator.standalone === true;
   const supportsWebInstall = typeof Navigator.prototype.install === 'function';
   let deferredInstallPrompt;
 
   if (installButton) {
-    if (supportsWebInstall) {
+    if (isAlreadyInstalled()) {
+      installButton.hidden = true;
+    } else if (supportsWebInstall) {
       installButton.hidden = false;
     }
 
+    standaloneQuery.addEventListener?.('change', (e) => {
+      if (e.matches) installButton.hidden = true;
+    });
+
     window.addEventListener('beforeinstallprompt', (event) => {
       event.preventDefault();
+      if (isAlreadyInstalled()) {
+        installButton.hidden = true;
+        return;
+      }
       deferredInstallPrompt = event;
       if (!supportsWebInstall) {
         installButton.hidden = false;
