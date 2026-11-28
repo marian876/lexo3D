@@ -81,6 +81,7 @@ match (true) {
     $method === 'POST' && $uriPath === '/api/round/toggle-word' => ApiController::toggleWord($config),
     $method === 'POST' && $uriPath === '/api/room/rematch' => ApiController::rematch(),
     $method === 'GET' && $uriPath === '/api/match/detail' => ApiController::matchDetail(),
+    $method === 'GET' && $uriPath === '/api/round/photo' => ApiController::roundPhoto(),
 
     default => (static function (): void {
         http_response_code(404);

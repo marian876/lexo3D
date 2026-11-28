@@ -255,4 +255,24 @@ AuthService::updateDisplayName($regUserId, 'RegistradoNuevo', true);
 $boardShown = array_column(StatsService::getLeaderboard('points'), 'display_name');
 assertTrue(in_array('RegistradoNuevo', $boardShown, true), 'Si reactiva show_in_ranking, vuelve a aparecer en el ranking');
 
+// 14. Modo a distancia con foto de los dados
+$remoteRoom = RoomService::createRoom((int) $host['id'], [
+    'name' => 'Sala a distancia',
+    'round_count' => 2,
+    'round_duration_seconds' => 60,
+    'min_word_length' => 3,
+    'remote_photo_mode' => 1,
+], $config);
+RoomService::joinRoom((int) $guest2['id'], $remoteRoom['code']);
+
+assertThrows(fn () => MatchService::startMatch((int) $remoteRoom['id'], (int) $host['id'], $config), 'En modo a distancia no se puede iniciar sin foto de los dados');
+
+$remoteMatch = MatchService::startMatch((int) $remoteRoom['id'], (int) $host['id'], $config, '', 'rounds/test_dice.jpg');
+$remoteRound = MatchService::getLatestRoundForMatch((int) $remoteMatch['id']);
+$remoteState = RoomService::getFullState($remoteRoom['code'], (int) $guest2['id'], $config);
+assertTrue(!empty($remoteState['round']['dice_photo_url']), 'El estado de sala debe exponer dice_photo_url a los jugadores');
+assertTrue(!array_key_exists('dice_photo_path', $remoteState['round']), 'El estado de sala no debe exponer la ruta interna en disco');
+assertTrue(MatchService::getRoundPhotoPath((int) $remoteRound['id'], (int) $guest2['id']) === 'rounds/test_dice.jpg', 'Un jugador de la sala puede acceder a la foto');
+assertTrue(MatchService::getRoundPhotoPath((int) $remoteRound['id'], $regUserId) === null, 'Un usuario ajeno a la sala no puede acceder a la foto');
+
 echo "ALL TESTS PASSED ({$passed} assertions)\n";

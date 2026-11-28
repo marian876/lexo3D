@@ -439,12 +439,22 @@ $roomCfg = $config['room'];
         </div>
       </div>
 
-      <div class="lx-field">
-        <label for="room-sound" class="lx-label">Sonido de cuenta regresiva</label>
-        <select id="room-sound" name="sound_enabled" class="lx-select">
-          <option value="1" selected>🔊 Con sonido (últimos 10 seg)</option>
-          <option value="0">🔇 Sin sonido</option>
-        </select>
+      <div class="lx-grid-2">
+        <div class="lx-field">
+          <label for="room-sound" class="lx-label">Sonido de cuenta regresiva</label>
+          <select id="room-sound" name="sound_enabled" class="lx-select">
+            <option value="1" selected>🔊 Con sonido (últimos 10 seg)</option>
+            <option value="0">🔇 Sin sonido</option>
+          </select>
+        </div>
+
+        <div class="lx-field">
+          <label for="room-remote-photo" class="lx-label">Modalidad de mesa</label>
+          <select id="room-remote-photo" name="remote_photo_mode" class="lx-select">
+            <option value="0" selected>🏠 Presencial (misma mesa)</option>
+            <option value="1">📸 A distancia (con foto de los dados)</option>
+          </select>
+        </div>
       </div>
 
       <button type="submit" class="lx-btn lx-btn-coral lx-btn-lg lx-btn-block">🚀 Abrir sala y obtener código QR</button>

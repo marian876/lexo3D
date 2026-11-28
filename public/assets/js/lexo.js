@@ -556,6 +556,82 @@
     return res.json();
   };
 
+  const apiPostForm = async (url, formData) => {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'X-CSRF-Token': csrf,
+      },
+      body: formData,
+    });
+    return res.json();
+  };
+
+  const pendingPhotos = { start: null, next: null };
+
+  const compressImageToBlob = (file, maxDim = 1000, quality = 0.8) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w >= h) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error('No se pudo procesar la foto.'));
+        }, 'image/jpeg', quality);
+      };
+      img.onerror = () => reject(new Error('Archivo de imagen inválido.'));
+      img.src = reader.result;
+    };
+    reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+    reader.readAsDataURL(file);
+  });
+
+  const bindDicePhotoPicker = (inputId, previewId, msgId, key) => {
+    pendingPhotos[key] = null;
+    const input = document.getElementById(inputId);
+    const preview = document.getElementById(previewId);
+    const msg = document.getElementById(msgId);
+    if (!input) return;
+
+    input.addEventListener('change', async () => {
+      const file = input.files && input.files[0];
+      if (!file) {
+        pendingPhotos[key] = null;
+        if (preview) { preview.src = ''; preview.style.display = 'none'; }
+        return;
+      }
+      if (msg) msg.innerHTML = '<span class="lx-hint">Procesando foto...</span>';
+      try {
+        const blob = await compressImageToBlob(file);
+        pendingPhotos[key] = blob;
+        if (preview) {
+          preview.src = URL.createObjectURL(blob);
+          preview.style.display = 'block';
+        }
+        if (msg) msg.innerHTML = '<span style="color:var(--lx-emerald);font-weight:800;">✓ Foto lista para compartir con la sala</span>';
+      } catch (err) {
+        pendingPhotos[key] = null;
+        if (msg) msg.innerHTML = `<span style="color:var(--lx-crimson);font-weight:800;">${esc(err.message)}</span>`;
+      }
+    });
+  };
+
   const renderAvatar = (p, extraClass = '') => {
     const initial = esc((p.display_name || '?').trim().charAt(0).toUpperCase());
     if (p.avatar_url) {
@@ -660,6 +736,7 @@
             <span class="lx-chip">${Number(r.sound_enabled ?? 1) === 1 ? '🔊 Con sonido (10s)' : '🔇 Sin sonido'}</span>
             ${r.theme_topic ? `<span class="lx-chip lx-chip-gold">🎯 Tema: ${esc(r.theme_topic)}</span>` : ''}
             ${Number(r.dice_control_enabled ?? 0) === 1 ? `<span class="lx-chip">🛡️ Control de dados</span>` : ''}
+            ${Number(r.remote_photo_mode ?? 0) === 1 ? `<span class="lx-chip lx-chip-green">📸 A distancia (con foto)</span>` : ''}
             ${Number(r.unique_words_mode ?? 0) === 1 ? `<span class="lx-chip">✨ Palabras únicas</span>` : ''}
           </div>
         </div>
@@ -677,6 +754,13 @@
                 <input id="host-dice-letters" type="text" maxlength="30" placeholder="Ej: A E L O R S T" class="lx-input lx-input-code" autocomplete="off">
               </div>
             ` : ''}
+            ${s.is_host && Number(r.remote_photo_mode ?? 0) === 1 ? `
+              <div class="lx-card-soft" style="display:flex;flex-direction:column;gap:8px;">
+                <label for="host-dice-photo" class="lx-label">📸 Foto de los dados de la mesa (para jugadores a distancia)</label>
+                <input id="host-dice-photo" type="file" accept="image/*" capture="environment" class="lx-input" style="padding:8px;">
+                <img id="host-dice-photo-preview" src="" alt="Vista previa de los dados" style="display:none;width:100%;max-height:180px;object-fit:contain;border-radius:12px;border:2px solid var(--lx-border);background:#111827;">
+              </div>
+            ` : ''}
             <div id="lobby-host-msg" class="lx-hint" style="text-align:center;"></div>
             ${s.is_host
               ? `<button type="button" id="btn-start-match" class="lx-btn lx-btn-coral lx-btn-lg lx-btn-block">🚀 Comenzar partida</button>`
@@ -689,6 +773,9 @@
 
     renderQrSvg(document.getElementById('lobby-qr'), shareUrl);
     updateLobbyPlayers(s);
+    if (s.is_host && Number(r.remote_photo_mode ?? 0) === 1) {
+      bindDicePhotoPicker('host-dice-photo', 'host-dice-photo-preview', 'lobby-host-msg', 'start');
+    }
 
     document.getElementById('btn-copy-code')?.addEventListener('click', (e) => {
       navigator.clipboard?.writeText(shareUrl);
@@ -699,14 +786,31 @@
 
     document.getElementById('btn-start-match')?.addEventListener('click', async (e) => {
       const btn = e.currentTarget;
-      btn.disabled = true;
       const diceLetters = document.getElementById('host-dice-letters')?.value || '';
-      const res = await apiPost('/api/room/start', { code: roomCode, dice_letters: diceLetters });
+      const needsPhoto = Number(r.remote_photo_mode ?? 0) === 1;
+      if (needsPhoto && !pendingPhotos.start) {
+        document.getElementById('lobby-host-msg').innerHTML = `<span style="color:var(--lx-crimson);font-weight:800;">Sacá o elegí una foto de los dados antes de comenzar.</span>`;
+        playTone('err');
+        return;
+      }
+
+      btn.disabled = true;
+      let res;
+      if (pendingPhotos.start) {
+        const fd = new FormData();
+        fd.append('code', roomCode);
+        fd.append('dice_letters', diceLetters);
+        fd.append('dice_photo', pendingPhotos.start, 'dados.jpg');
+        res = await apiPostForm('/api/room/start', fd);
+      } else {
+        res = await apiPost('/api/room/start', { code: roomCode, dice_letters: diceLetters });
+      }
       if (!res.ok) {
         document.getElementById('lobby-host-msg').innerHTML = `<span style="color:var(--lx-crimson);font-weight:800;">${esc(res.error)}</span>`;
         btn.disabled = false;
         playTone('err');
       } else {
+        pendingPhotos.start = null;
         await pollState(true);
       }
     });
@@ -780,6 +884,16 @@
           </div>
         </div>
 
+        ${round.dice_photo_url ? `
+          <div class="lx-card" style="padding:12px;text-align:center;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+              <span class="lx-hint" style="font-weight:800;text-transform:uppercase;">📸 Dados de la mesa</span>
+              <button type="button" class="lx-btn lx-btn-cream lx-btn-sm" data-zoom-photo="${esc(round.dice_photo_url)}">🔍 Ampliar</button>
+            </div>
+            <img src="${esc(round.dice_photo_url)}" alt="Foto de los dados de la ronda" data-zoom-photo="${esc(round.dice_photo_url)}" style="width:100%;max-height:240px;object-fit:contain;border-radius:12px;cursor:zoom-in;background:#111827;">
+          </div>
+        ` : ''}
+
         <div class="lx-card" style="padding:16px;">
           <form id="word-submit-form" style="display:flex;gap:10px;" autocomplete="off">
             <input
@@ -812,6 +926,15 @@
 
     updateLiveCounters(s);
     renderMyWordsChips(s.my_words);
+    document.querySelectorAll('[data-zoom-photo]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const url = el.getAttribute('data-zoom-photo');
+        const zoomImg = document.getElementById('photo-zoom-img');
+        const zoomDlg = document.getElementById('photo-zoom-dialog');
+        if (zoomImg && url) zoomImg.src = url;
+        zoomDlg?.showModal?.();
+      });
+    });
 
     const input = document.getElementById('word-input');
     const form = document.getElementById('word-submit-form');
@@ -1006,6 +1129,14 @@
               <input id="next-round-dice-letters" type="text" maxlength="30" placeholder="Ej: A E L O R S T" class="lx-input lx-input-code" autocomplete="off">
             </div>
           ` : ''}
+          ${s.is_host && Number(m.remote_photo_snapshot ?? 0) === 1 ? `
+            <div class="lx-card-soft" style="display:flex;flex-direction:column;gap:8px;">
+              <label for="next-round-dice-photo" class="lx-label">📸 Nueva foto de los dados para la Ronda ${Number(round.round_number) + 1}</label>
+              <input id="next-round-dice-photo" type="file" accept="image/*" capture="environment" class="lx-input" style="padding:8px;">
+              <img id="next-round-dice-photo-preview" src="" alt="Vista previa de los dados" style="display:none;width:100%;max-height:180px;object-fit:contain;border-radius:12px;border:2px solid var(--lx-border);background:#111827;">
+            </div>
+          ` : ''}
+          <div id="round-next-msg" class="lx-hint" style="text-align:center;"></div>
           ${s.is_host
             ? `<button type="button" id="btn-next-round" class="lx-btn lx-btn-coral lx-btn-lg lx-btn-block">⚡ Iniciar Ronda ${Number(round.round_number) + 1}</button>`
             : `<div class="lx-card-soft" style="text-align:center;font-weight:800;">Esperando al anfitrión para iniciar la Ronda ${Number(round.round_number) + 1}...</div>`
@@ -1035,13 +1166,40 @@
 
   const attachRoundResultListeners = (roundId) => {
     attachToggleWordListeners();
+    if (currentState?.is_host && Number(currentState?.match?.remote_photo_snapshot ?? 0) === 1) {
+      bindDicePhotoPicker('next-round-dice-photo', 'next-round-dice-photo-preview', 'round-next-msg', 'next');
+    }
 
     document.getElementById('btn-next-round')?.addEventListener('click', async (e) => {
-      e.currentTarget.disabled = true;
+      const btn = e.currentTarget;
       const diceLetters = document.getElementById('next-round-dice-letters')?.value || '';
-      const res = await apiPost('/api/round/next', { match_id: currentState.match.id, dice_letters: diceLetters });
-      if (res.ok) await pollState(true);
-      else e.currentTarget.disabled = false;
+      const needsPhoto = Number(currentState?.match?.remote_photo_snapshot ?? 0) === 1;
+      if (needsPhoto && !pendingPhotos.next) {
+        const msg = document.getElementById('round-next-msg');
+        if (msg) msg.innerHTML = `<span style="color:var(--lx-crimson);font-weight:800;">Sacá o elegí una foto de los dados para la nueva ronda.</span>`;
+        playTone('err');
+        return;
+      }
+
+      btn.disabled = true;
+      let res;
+      if (pendingPhotos.next) {
+        const fd = new FormData();
+        fd.append('match_id', String(currentState.match.id));
+        fd.append('dice_letters', diceLetters);
+        fd.append('dice_photo', pendingPhotos.next, 'dados.jpg');
+        res = await apiPostForm('/api/round/next', fd);
+      } else {
+        res = await apiPost('/api/round/next', { match_id: currentState.match.id, dice_letters: diceLetters });
+      }
+      if (res.ok) {
+        pendingPhotos.next = null;
+        await pollState(true);
+      } else {
+        const msg = document.getElementById('round-next-msg');
+        if (msg) msg.innerHTML = `<span style="color:var(--lx-crimson);font-weight:800;">${esc(res.error || 'No se pudo iniciar la ronda.')}</span>`;
+        btn.disabled = false;
+      }
     });
   };
 

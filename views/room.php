@@ -42,6 +42,18 @@ $isPractice = (int) $room['max_players'] === 1;
   </div>
 </dialog>
 
+<!-- Diálogo Zoom Foto de los Dados -->
+<dialog id="photo-zoom-dialog" closedby="any" aria-labelledby="photo-zoom-title">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+    <h1 id="photo-zoom-title" style="margin:0;font-size:1.15rem;font-weight:900;">📸 Foto de los dados</h1>
+    <button type="button" class="lx-btn-icon" command="close" commandfor="photo-zoom-dialog" data-close-dialog aria-label="Cerrar">✕</button>
+  </div>
+  <div style="text-align:center;">
+    <img id="photo-zoom-img" src="" alt="Dados de la ronda" style="max-width:100%;max-height:75vh;border-radius:14px;border:2px solid var(--lx-border);object-fit:contain;">
+  </div>
+</dialog>
+</dialog>
+
 <script>
   window.__LEXO_INITIAL_STATE__ = <?= json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
 </script>

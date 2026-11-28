@@ -13,7 +13,13 @@ final class MatchService
     /**
      * @param array<string, mixed> $config
      */
-    public static function startMatch(int $roomId, int $hostUserId, array $config, string $rawDiceLetters = ''): array
+    public static function startMatch(
+        int $roomId,
+        int $hostUserId,
+        array $config,
+        string $rawDiceLetters = '',
+        ?string $dicePhotoPath = null
+    ): array
     {
         $pdo = Database::connection();
         RoomService::ensureRoomSchemaColumns($pdo);
@@ -50,6 +56,11 @@ final class MatchService
             }
         }
 
+        $remotePhotoMode = (int) ($room['remote_photo_mode'] ?? 0);
+        if ($remotePhotoMode === 1 && ($dicePhotoPath === null || trim($dicePhotoPath) === '')) {
+            throw new RuntimeException('En el modo a distancia necesitás sacar una foto de los dados para comenzar.');
+        }
+
         $now = Database::nowUtc();
         $nowMs = Database::nowMs();
         $durationSec = (int) $room['round_duration_seconds'];
@@ -62,8 +73,8 @@ final class MatchService
                 ->execute(['playing', $now, $roomId]);
 
             $mStmt = $pdo->prepare(
-                'INSERT INTO matches (room_id, status, scoring_mode_snapshot, validation_mode_snapshot, min_word_length_snapshot, dice_control_snapshot, unique_words_snapshot, theme_topic_snapshot, round_count_snapshot, round_duration_snapshot, started_at, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO matches (room_id, status, scoring_mode_snapshot, validation_mode_snapshot, min_word_length_snapshot, dice_control_snapshot, remote_photo_snapshot, unique_words_snapshot, theme_topic_snapshot, round_count_snapshot, round_duration_snapshot, started_at, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $mStmt->execute([
                 $roomId,
@@ -72,6 +83,7 @@ final class MatchService
                 $room['validation_mode'],
                 (int) $room['min_word_length'],
                 (int) ($room['dice_control_enabled'] ?? 0),
+                $remotePhotoMode,
                 (int) ($room['unique_words_mode'] ?? 0),
                 $room['theme_topic'] ?? null,
                 (int) $room['round_count'],
@@ -89,10 +101,10 @@ final class MatchService
             }
 
             $rStmt = $pdo->prepare(
-                'INSERT INTO rounds (match_id, round_number, dice_letters, status, started_at, ends_at, started_at_ms, ends_at_ms, created_at)
-                 VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO rounds (match_id, round_number, dice_letters, dice_photo_path, status, started_at, ends_at, started_at_ms, ends_at_ms, created_at)
+                 VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
-            $rStmt->execute([$matchId, $diceLetters, 'active', $now, $endsAt, $nowMs, $endsAtMs, $now]);
+            $rStmt->execute([$matchId, $diceLetters, $dicePhotoPath, 'active', $now, $endsAt, $nowMs, $endsAtMs, $now]);
 
             $pdo->commit();
             return self::getMatchById($matchId) ?? [];
@@ -365,7 +377,7 @@ final class MatchService
     /**
      * Inicia la siguiente ronda cuando el anfitrión avanza desde los resultados de ronda.
      */
-    public static function startNextRound(int $matchId, int $hostUserId, string $rawDiceLetters = ''): array
+    public static function startNextRound(int $matchId, int $hostUserId, string $rawDiceLetters = '', ?string $dicePhotoPath = null): array
     {
         $pdo = Database::connection();
         $stmt = $pdo->prepare(
@@ -405,16 +417,20 @@ final class MatchService
             }
         }
 
+        if ((int) ($match['remote_photo_snapshot'] ?? 0) === 1 && ($dicePhotoPath === null || trim($dicePhotoPath) === '')) {
+            throw new RuntimeException('En el modo a distancia necesitás sacar una foto de los dados para la nueva ronda.');
+        }
+
         $now = Database::nowUtc();
         $nowMs = Database::nowMs();
         $endsAtMs = $nowMs + ((int) $match['round_duration_snapshot'] * 1000);
         $endsAt = gmdate('Y-m-d H:i:s', (int) ceil($endsAtMs / 1000));
 
         $ins = $pdo->prepare(
-            'INSERT INTO rounds (match_id, round_number, dice_letters, status, started_at, ends_at, started_at_ms, ends_at_ms, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO rounds (match_id, round_number, dice_letters, dice_photo_path, status, started_at, ends_at, started_at_ms, ends_at_ms, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
-        $ins->execute([$matchId, $nextNum, $diceLetters, 'active', $now, $endsAt, $nowMs, $endsAtMs, $now]);
+        $ins->execute([$matchId, $nextNum, $diceLetters, $dicePhotoPath, 'active', $now, $endsAt, $nowMs, $endsAtMs, $now]);
 
         return self::getRoundById((int) $pdo->lastInsertId()) ?? [];
     }
@@ -693,6 +709,36 @@ final class MatchService
         $stmt->execute([$roundId]);
         $row = $stmt->fetch();
         return $row ?: null;
+    }
+
+    public static function getRoundPhotoPath(int $roundId, int $userId): ?string
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            'SELECT r.dice_photo_path, r.match_id, m.room_id
+             FROM rounds r
+             JOIN matches m ON m.id = r.match_id
+             WHERE r.id = ? LIMIT 1'
+        );
+        $stmt->execute([$roundId]);
+        $row = $stmt->fetch();
+        if (!$row || empty($row['dice_photo_path'])) {
+            return null;
+        }
+
+        $mpStmt = $pdo->prepare('SELECT 1 FROM match_players WHERE match_id = ? AND user_id = ? LIMIT 1');
+        $mpStmt->execute([(int) $row['match_id'], $userId]);
+        $inMatch = (bool) $mpStmt->fetchColumn();
+
+        if (!$inMatch) {
+            $rpStmt = $pdo->prepare('SELECT 1 FROM room_players WHERE room_id = ? AND user_id = ? LIMIT 1');
+            $rpStmt->execute([(int) $row['room_id'], $userId]);
+            if (!$rpStmt->fetchColumn()) {
+                return null;
+            }
+        }
+
+        return (string) $row['dice_photo_path'];
     }
 
     public static function getPlayerRoundWords(int $roundId, int $userId): array

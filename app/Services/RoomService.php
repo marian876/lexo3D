@@ -57,6 +57,7 @@ final class RoomService
         $soundEnabled = ((string) ($input['sound_enabled'] ?? '1')) === '0' ? 0 : 1;
         $diceControlEnabled = ((string) ($input['dice_control_enabled'] ?? '0')) === '1' ? 1 : 0;
         $uniqueWordsMode = (!$isPractice && ((string) ($input['unique_words_mode'] ?? '0')) === '1') ? 1 : 0;
+        $remotePhotoMode = (!$isPractice && ((string) ($input['remote_photo_mode'] ?? '0')) === '1') ? 1 : 0;
         $rawTheme = trim(strip_tags((string) ($input['theme_topic'] ?? '')));
         $themeTopic = $rawTheme !== '' ? mb_substr($rawTheme, 0, 45, 'UTF-8') : null;
 
@@ -68,8 +69,8 @@ final class RoomService
         $pdo->beginTransaction();
         try {
             $stmt = $pdo->prepare(
-                'INSERT INTO rooms (code, name, host_user_id, status, max_players, round_count, round_duration_seconds, scoring_mode, validation_mode, min_word_length, sound_enabled, dice_control_enabled, unique_words_mode, theme_topic, language, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO rooms (code, name, host_user_id, status, max_players, round_count, round_duration_seconds, scoring_mode, validation_mode, min_word_length, sound_enabled, dice_control_enabled, unique_words_mode, remote_photo_mode, theme_topic, language, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $stmt->execute([
                 $code,
@@ -85,6 +86,7 @@ final class RoomService
                 $soundEnabled,
                 $diceControlEnabled,
                 $uniqueWordsMode,
+                $remotePhotoMode,
                 $themeTopic,
                 'es',
                 $now,
@@ -320,6 +322,10 @@ final class RoomService
             if ($round) {
                 $myWords = MatchService::getPlayerRoundWords((int) $round['id'], $viewerUserId);
                 $round['has_dice_control'] = !empty($round['dice_letters']);
+                $round['dice_photo_url'] = !empty($round['dice_photo_path'])
+                    ? ('/api/round/photo?round_id=' . (int) $round['id'] . '&v=' . substr(md5((string) $round['dice_photo_path']), 0, 8))
+                    : null;
+                unset($round['dice_photo_path']);
                 if ($round['status'] === 'active') {
                     // Nunca exponer las letras de los dados en pantalla durante la ronda activa
                     unset($round['dice_letters']);
@@ -383,11 +389,14 @@ final class RoomService
             ['rooms', 'sound_enabled', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 1' : 'INTEGER NOT NULL DEFAULT 1'],
             ['rooms', 'dice_control_enabled', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'],
             ['rooms', 'unique_words_mode', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'],
+            ['rooms', 'remote_photo_mode', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'],
             ['rooms', 'theme_topic', $isMysql ? 'VARCHAR(60) NULL' : 'TEXT NULL'],
             ['matches', 'dice_control_snapshot', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'],
             ['matches', 'unique_words_snapshot', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'],
+            ['matches', 'remote_photo_snapshot', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'],
             ['matches', 'theme_topic_snapshot', $isMysql ? 'VARCHAR(60) NULL' : 'TEXT NULL'],
             ['rounds', 'dice_letters', $isMysql ? 'VARCHAR(40) NULL' : 'TEXT NULL'],
+            ['rounds', 'dice_photo_path', $isMysql ? 'VARCHAR(255) NULL' : 'TEXT NULL'],
         ];
         foreach ($migrations as [$table, $col, $def]) {
             try {
