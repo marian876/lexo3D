@@ -191,6 +191,7 @@ final class AuthService
         $newId = (int) $pdo->lastInsertId();
         self::ensureStatsRow($newId);
         Session::setUserId($newId);
+        Session::set('needs_nickname_onboarding', true);
 
         return self::currentUser() ?? [];
     }

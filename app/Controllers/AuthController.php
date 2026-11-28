@@ -76,14 +76,20 @@ final class AuthController
             Response::redirect('/perfil');
         }
 
+        $redirectTo = (string) ($_POST['redirect_to'] ?? '/perfil');
+        if (!str_starts_with($redirectTo, '/') || str_starts_with($redirectTo, '//')) {
+            $redirectTo = '/perfil';
+        }
+
         try {
             $showInRanking = isset($_POST['show_in_ranking']) && $_POST['show_in_ranking'] === '1';
             AuthService::updateDisplayName((int) $user['id'], (string) ($_POST['display_name'] ?? ''), $showInRanking);
+            Session::forget('needs_nickname_onboarding');
             Session::flash('success', 'Preferencias de perfil guardadas.');
         } catch (\Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
-        Response::redirect('/perfil');
+        Response::redirect($redirectTo);
     }
 
     public static function logout(): never

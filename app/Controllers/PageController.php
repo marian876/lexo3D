@@ -21,12 +21,17 @@ final class PageController
         $user = AuthService::currentUser();
         $profile = $user ? StatsService::getProfileSummary((int) $user['id'], $config) : null;
         $prefillCode = RoomService::normalizeCode((string) ($_GET['code'] ?? ''));
+        $showNickOnboarding = $user && (bool) Session::get('needs_nickname_onboarding', false);
+        if ($showNickOnboarding) {
+            Session::forget('needs_nickname_onboarding');
+        }
 
         self::render('home', [
             'title' => 'LEXO — El desafío de las palabras',
             'user' => $user,
             'profile' => $profile,
             'prefillCode' => $prefillCode,
+            'showNickOnboarding' => $showNickOnboarding,
             'googleReady' => AuthService::isGoogleConfigured(),
             'dictReady' => DictionaryService::isAvailable(),
             'dictCount' => DictionaryService::wordCount(),

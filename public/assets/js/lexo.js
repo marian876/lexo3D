@@ -177,6 +177,12 @@
     });
   });
 
+  document.querySelectorAll('dialog[data-auto-open="true"]').forEach((dialog) => {
+    if (typeof dialog.showModal === 'function' && !dialog.open) {
+      dialog.showModal();
+    }
+  });
+
   // --- 3. Sincronización ARIA de validación tras interacción ---
   const flaggedFields = new WeakSet();
   const syncAriaField = (el) => {

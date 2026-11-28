@@ -533,4 +533,51 @@ $roomCfg = $config['room'];
         <button type="submit" class="lx-btn lx-btn-coral lx-btn-lg lx-btn-block">⚡ Empezar práctica ahora</button>
       </form>
     </dialog>
+
+    <?php if (!empty($showNickOnboarding)): ?>
+      <!-- Diálogo de bienvenida tras primer registro con Google -->
+      <dialog id="onboarding-nick-dialog" closedby="any" aria-labelledby="onboarding-nick-title" data-auto-open="true">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+          <h1 id="onboarding-nick-title" style="margin:0;font-size:1.35rem;font-weight:900;">👋 ¡Bienvenido a LEXO3D!</h1>
+          <button type="button" class="lx-btn-icon" command="close" commandfor="onboarding-nick-dialog" data-close-dialog aria-label="Cerrar">✕</button>
+        </div>
+        <p class="lx-hint" style="margin:0 0 14px;">
+          Elegí el apodo con el que te van a ver en las salas y el Ranking.
+        </p>
+
+        <form action="/auth/profile" method="post" style="display:flex;flex-direction:column;gap:14px;">
+          <input type="hidden" name="csrf_token" value="<?= Response::e($csrf) ?>">
+          <input type="hidden" name="redirect_to" value="/">
+
+          <div class="lx-field">
+            <label for="onboarding-nick-input" class="lx-label">Tu apodo visible</label>
+            <input
+              id="onboarding-nick-input"
+              name="display_name"
+              type="text"
+              required
+              minlength="2"
+              maxlength="28"
+              value="<?= Response::e($user['display_name']) ?>"
+              class="lx-input"
+              autofocus
+            >
+          </div>
+
+          <label class="lx-card-soft" style="display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;font-weight:800;">
+            <span>🏆 Aparecer en el Ranking público</span>
+            <input type="checkbox" name="show_in_ranking" value="1" <?= ((int) ($user['show_in_ranking'] ?? 1)) === 1 ? 'checked' : '' ?> style="width:20px;height:20px;">
+          </label>
+
+          <p class="lx-hint" style="margin:0;font-size:0.78rem;">
+            💡 Si querés cambiarlo más adelante, hacé clic en tu nombre arriba a la derecha para entrar a <strong>Mi Perfil</strong>.
+          </p>
+
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <button type="submit" class="lx-btn lx-btn-coral lx-btn-lg lx-btn-block">✨ Guardar apodo y empezar</button>
+            <button type="button" class="lx-btn lx-btn-cream lx-btn-block" command="close" commandfor="onboarding-nick-dialog" data-close-dialog>Dejar así por ahora</button>
+          </div>
+        </form>
+      </dialog>
+    <?php endif; ?>
   <?php endif; ?>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lexo-shell-v12';
+const CACHE_NAME = 'lexo-shell-v13';
 const PRECACHE_URLS = [
   '/assets/css/lexo.css',
   '/assets/js/lexo.js',
