@@ -52,6 +52,20 @@ $isPractice = (int) $room['max_players'] === 1;
     <img id="photo-zoom-img" src="" alt="Dados de la ronda" style="max-width:100%;max-height:75vh;border-radius:14px;border:2px solid var(--lx-border);object-fit:contain;">
   </div>
 </dialog>
+
+<!-- Diálogo Ingresar Letras de los Dados -->
+<dialog id="dice-letters-dialog" closedby="any" aria-labelledby="dice-letters-title">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+    <h1 id="dice-letters-title" style="margin:0;font-size:1.2rem;font-weight:900;">🎲 Letras de los dados</h1>
+    <button type="button" class="lx-btn-icon" command="close" commandfor="dice-letters-dialog" data-close-dialog aria-label="Cerrar">✕</button>
+  </div>
+  <p class="lx-hint" style="margin:0 0 12px;">Ingresá las letras que salieron en Lexo3D para validar las palabras de esta ronda.</p>
+  <form id="dice-letters-modal-form" style="display:flex;flex-direction:column;gap:12px;" autocomplete="off">
+    <input id="modal-dice-letters" type="text" maxlength="30" placeholder="Ej: A E L O R S T" class="lx-input lx-input-code" autocapitalize="characters" autocomplete="off" required>
+    <div id="modal-dice-error" class="lx-hint" style="color:var(--lx-crimson);font-weight:800;"></div>
+    <button type="submit" class="lx-btn lx-btn-coral lx-btn-lg lx-btn-block">🚀 Confirmar e iniciar</button>
+  </form>
+</dialog>
 </dialog>
 
 <script>

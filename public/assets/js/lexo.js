@@ -569,6 +569,50 @@
 
   const pendingPhotos = { start: null, next: null };
 
+  const promptDiceLetters = (minLen = 3) => new Promise((resolve) => {
+    const dlg = document.getElementById('dice-letters-dialog');
+    const form = document.getElementById('dice-letters-modal-form');
+    const input = document.getElementById('modal-dice-letters');
+    const errEl = document.getElementById('modal-dice-error');
+    if (!dlg || !form || !input) {
+      resolve(null);
+      return;
+    }
+
+    input.value = '';
+    if (errEl) errEl.textContent = '';
+
+    const cleanup = () => {
+      form.removeEventListener('submit', onSubmit);
+      dlg.removeEventListener('close', onClose);
+    };
+
+    const onSubmit = (ev) => {
+      ev.preventDefault();
+      const raw = input.value.trim();
+      const lettersOnly = raw.replace(/[^a-zA-ZñÑáéíóúÁÉÍÓÚüÜ]/g, '');
+      if (lettersOnly.length < minLen) {
+        if (errEl) errEl.textContent = `Ingresá al menos ${minLen} letras.`;
+        playTone('err');
+        input.focus();
+        return;
+      }
+      cleanup();
+      dlg.close();
+      resolve(raw);
+    };
+
+    const onClose = () => {
+      cleanup();
+      resolve(null);
+    };
+
+    form.addEventListener('submit', onSubmit);
+    dlg.addEventListener('close', onClose);
+    dlg.showModal();
+    setTimeout(() => input.focus(), 50);
+  });
+
   const compressImageToBlob = (file, maxDim = 1000, quality = 0.8) => new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -824,7 +868,18 @@
 
     document.getElementById('btn-start-match')?.addEventListener('click', async (e) => {
       const btn = e.currentTarget;
-      const diceLetters = document.getElementById('host-dice-letters')?.value || '';
+      const inputEl = document.getElementById('host-dice-letters');
+      let diceLetters = (inputEl?.value || '').trim();
+      const needsDice = Number(r.dice_control_enabled ?? 0) === 1;
+      const minLen = Number(r.min_word_length || 3);
+
+      if (needsDice && diceLetters.replace(/[^a-zA-ZñÑáéíóúÁÉÍÓÚüÜ]/g, '').length < minLen) {
+        const entered = await promptDiceLetters(minLen);
+        if (!entered) return;
+        diceLetters = entered;
+        if (inputEl) inputEl.value = entered;
+      }
+
       const needsPhoto = Number(r.remote_photo_mode ?? 0) === 1;
       if (needsPhoto && !pendingPhotos.start) {
         document.getElementById('lobby-host-msg').innerHTML = `<span style="color:var(--lx-crimson);font-weight:800;">Sacá o elegí una foto de los dados antes de comenzar.</span>`;
@@ -1237,7 +1292,18 @@
 
     document.getElementById('btn-next-round')?.addEventListener('click', async (e) => {
       const btn = e.currentTarget;
-      const diceLetters = document.getElementById('next-round-dice-letters')?.value || '';
+      const inputEl = document.getElementById('next-round-dice-letters');
+      let diceLetters = (inputEl?.value || '').trim();
+      const needsDice = Number(currentState?.match?.dice_control_snapshot ?? 0) === 1;
+      const minLen = Number(currentState?.match?.min_word_length_snapshot || 3);
+
+      if (needsDice && diceLetters.replace(/[^a-zA-ZñÑáéíóúÁÉÍÓÚüÜ]/g, '').length < minLen) {
+        const entered = await promptDiceLetters(minLen);
+        if (!entered) return;
+        diceLetters = entered;
+        if (inputEl) inputEl.value = entered;
+      }
+
       const needsPhoto = Number(currentState?.match?.remote_photo_snapshot ?? 0) === 1;
       if (needsPhoto && !pendingPhotos.next) {
         const msg = document.getElementById('round-next-msg');
