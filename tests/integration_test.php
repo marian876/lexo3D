@@ -93,7 +93,8 @@ $room = RoomService::createRoom((int) $host['id'], [
     'validation_mode' => 'table',
     'min_word_length' => 3,
 ], $config);
-assertTrue(str_starts_with($room['code'], 'LEX-'), 'El código de sala debe iniciar con LEX-');
+assertTrue(str_starts_with($room['code'], 'LEX') && !str_contains($room['code'], '-'), 'El código de sala debe iniciar con LEX y no tener guion');
+assertTrue(RoomService::normalizeCode('lex-4k8p') === 'LEX4K8P' && RoomService::normalizeCode('4k8p') === 'LEX4K8P', 'normalizeCode debe aceptar código con o sin guion y sin prefijo');
 
 // No se puede iniciar con menos de 2 jugadores
 assertThrows(fn () => MatchService::startMatch((int) $room['id'], (int) $host['id'], $config), 'No debe iniciar con 1 solo jugador');

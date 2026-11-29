@@ -287,7 +287,7 @@ $roomCfg = $config['room'];
             type="text"
             required
             value="<?= Response::e($prefillCode ?? '') ?>"
-            placeholder="LEX-4K8P"
+            placeholder="LEX4K8P"
             class="lx-panel-input lx-input-code"
             data-error="join-code-err"
           >

@@ -117,10 +117,10 @@ final class RoomService
             return '';
         }
         if (str_starts_with($clean, 'LEX') && strlen($clean) > 3) {
-            return 'LEX-' . substr($clean, 3);
+            return $clean;
         }
         if (strlen($clean) === 4) {
-            return 'LEX-' . $clean;
+            return 'LEX' . $clean;
         }
         return $clean;
     }
@@ -133,12 +133,12 @@ final class RoomService
         }
         $pdo = Database::connection();
         $stmt = $pdo->prepare(
-            'SELECT r.*, u.display_name AS host_name
+            "SELECT r.*, u.display_name AS host_name
              FROM rooms r
              JOIN users u ON u.id = r.host_user_id
-             WHERE r.code = ? LIMIT 1'
+             WHERE r.code = ? OR REPLACE(r.code, '-', '') = ? LIMIT 1"
         );
-        $stmt->execute([$code]);
+        $stmt->execute([$code, $code]);
         $room = $stmt->fetch();
         return $room ?: null;
     }
@@ -375,7 +375,7 @@ final class RoomService
             for ($i = 0; $i < 4; $i++) {
                 $suffix .= self::CODE_ALPHABET[random_int(0, $alphabetLen - 1)];
             }
-            $code = $prefix . '-' . $suffix;
+            $code = $prefix . $suffix;
 
             $stmt = $pdo->prepare('SELECT 1 FROM rooms WHERE code = ? LIMIT 1');
             $stmt->execute([$code]);
