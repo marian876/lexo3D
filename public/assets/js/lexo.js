@@ -701,6 +701,7 @@
   const renderLobbyView = (s) => {
     const r = s.room;
     const shareUrl = `${window.location.origin}/join?code=${encodeURIComponent(r.code)}`;
+    const initialInvitee = (new URLSearchParams(window.location.search).get('invitado') || '').trim();
     const scoringLabel = r.scoring_mode === 'length' ? '📏 Por longitud' : '🔢 Por cantidad';
     const validLabel = r.validation_mode === 'dictionary' ? '📖 Diccionario ES' : '🎲 Mesa libre';
 
@@ -721,10 +722,19 @@
               <div class="lx-hint" style="text-transform:uppercase;font-weight:800;">Código de sala</div>
               <div style="font-size:1.9rem;font-weight:900;letter-spacing:0.12em;color:var(--lx-amber);" class="tabular-nums">${esc(r.code)}</div>
               <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
-                <button type="button" id="btn-copy-code" class="lx-btn lx-btn-cream lx-btn-sm">📋 Copiar</button>
+                <button type="button" id="btn-copy-code" class="lx-btn lx-btn-cream lx-btn-sm">📋 Copiar enlace</button>
               </div>
             </div>
             <div class="lx-qr-box" id="lobby-qr"></div>
+          </div>
+
+          <div class="lx-card-soft" style="display:flex;flex-direction:column;gap:10px;">
+            <label for="invitee-name-input" class="lx-label" style="margin:0;">💌 Invitación directa a una persona</label>
+            <input id="invitee-name-input" type="text" maxlength="32" value="${esc(initialInvitee)}" placeholder="Nombre de tu amigo/a (opcional)" class="lx-input">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button type="button" id="btn-invite-wa" class="lx-btn lx-btn-emerald lx-btn-sm">💬 Enviar por WhatsApp</button>
+              <button type="button" id="btn-invite-share" class="lx-btn lx-btn-cream lx-btn-sm">📲 Compartir invitación</button>
+            </div>
           </div>
 
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
@@ -777,11 +787,39 @@
       bindDicePhotoPicker('host-dice-photo', 'host-dice-photo-preview', 'lobby-host-msg', 'start');
     }
 
+    const buildInviteMessage = () => {
+      const target = (document.getElementById('invitee-name-input')?.value || '').trim();
+      const greet = target ? `¡Hola ${target}! ` : '';
+      return `${greet}${r.host_name} te invita a jugar una partida de LEXO3D en la sala "${r.name}" (código ${r.code}). Entrá directo acá: ${shareUrl}`;
+    };
+
     document.getElementById('btn-copy-code')?.addEventListener('click', (e) => {
       navigator.clipboard?.writeText(shareUrl);
       const btn = e.currentTarget;
       btn.textContent = '✓ ¡Enlace copiado!';
-      setTimeout(() => { btn.textContent = '📋 Copiar'; }, 1400);
+      setTimeout(() => { btn.textContent = '📋 Copiar enlace'; }, 1400);
+    });
+
+    document.getElementById('btn-invite-wa')?.addEventListener('click', () => {
+      const msg = buildInviteMessage();
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+    });
+
+    document.getElementById('btn-invite-share')?.addEventListener('click', async (e) => {
+      const msg = buildInviteMessage();
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: `Invitación a ${r.name} · LEXO3D`, text: msg, url: shareUrl });
+          return;
+        } catch (_) {
+          // Si cancela el diálogo nativo, no hace falta copiar
+          return;
+        }
+      }
+      navigator.clipboard?.writeText(msg);
+      const btn = e.currentTarget;
+      btn.textContent = '✓ ¡Invitación copiada!';
+      setTimeout(() => { btn.textContent = '📲 Compartir invitación'; }, 1600);
     });
 
     document.getElementById('btn-start-match')?.addEventListener('click', async (e) => {

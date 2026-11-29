@@ -56,7 +56,12 @@ final class PageController
                 $user = AuthService::loginAsGuest($displayName);
             }
             $room = RoomService::createRoom((int) $user['id'], $_POST, $config);
-            Response::redirect('/sala?code=' . urlencode((string) $room['code']));
+            $invitee = trim((string) ($_POST['invitee_name'] ?? ''));
+            $redirectUrl = '/sala?code=' . urlencode((string) $room['code']);
+            if ($invitee !== '') {
+                $redirectUrl .= '&invitado=' . urlencode(mb_substr($invitee, 0, 32, 'UTF-8'));
+            }
+            Response::redirect($redirectUrl);
         } catch (\Throwable $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/');
