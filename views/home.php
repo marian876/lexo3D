@@ -459,7 +459,7 @@ $roomCfg = $config['room'];
 
       <div class="lx-field">
         <label for="room-invitee" class="lx-label">💌 Invitar a alguien en especial (opcional)</label>
-        <input id="room-invitee" name="invitee_name" type="text" maxlength="32" placeholder="Ej: Sofía (prepara invitación directa al abrir)" class="lx-input">
+        <input id="room-invitee" name="invitee_name" type="text" list="lexo-users-datalist" maxlength="32" placeholder="Ej: Sofía (le llega popup si tiene la app abierta)" class="lx-input" autocomplete="off">
       </div>
 
       <button type="submit" class="lx-btn lx-btn-coral lx-btn-lg lx-btn-block">🚀 Abrir sala y obtener código QR</button>

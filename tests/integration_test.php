@@ -340,4 +340,14 @@ $res3pTwo = MatchService::getRoundResultsWithWords((int) $voteRound3p['id']);
 $hostRes3pTwo = array_values(array_filter($res3pTwo, fn ($r) => (int) $r['user_id'] === (int) $host['id']))[0];
 assertTrue($hostRes3pTwo['words'][0]['validation_status'] === 'rejected', 'En 3P la mayoría de rivales anula la palabra automáticamente');
 
+// 16. Invitaciones directas in-app (popup en vivo)
+$invRoom = RoomService::createRoom((int) $host['id'], ['name' => 'Sala Popup'], $config);
+$sentInv = RoomService::sendInvitation((int) $invRoom['id'], (int) $host['id'], $guest2['display_name']);
+assertTrue(!empty($sentInv['id']), 'Debe crear la invitación directa');
+$pendingForGuest = RoomService::getPendingInvitations((int) $guest2['id']);
+assertTrue(count($pendingForGuest) === 1 && $pendingForGuest[0]['room_code'] === $invRoom['code'], 'El destinatario debe ver su invitación pendiente');
+$acceptedCode = RoomService::respondInvitation((int) $sentInv['id'], (int) $guest2['id'], 'accept');
+assertTrue($acceptedCode === $invRoom['code'], 'Al aceptar debe devolver el código de la sala');
+assertTrue(count(RoomService::getPendingInvitations((int) $guest2['id'])) === 0, 'Después de aceptar ya no debe quedar pendiente');
+
 echo "ALL TESTS PASSED ({$passed} assertions)\n";

@@ -59,6 +59,12 @@ final class PageController
             $invitee = trim((string) ($_POST['invitee_name'] ?? ''));
             $redirectUrl = '/sala?code=' . urlencode((string) $room['code']);
             if ($invitee !== '') {
+                try {
+                    RoomService::sendInvitation((int) $room['id'], (int) $user['id'], $invitee);
+                    $redirectUrl .= '&invitado_ok=1';
+                } catch (\Throwable $ignored) {
+                    // Si el apodo no está registrado todavía, igual pre-cargamos para compartir por WhatsApp
+                }
                 $redirectUrl .= '&invitado=' . urlencode(mb_substr($invitee, 0, 32, 'UTF-8'));
             }
             Response::redirect($redirectUrl);

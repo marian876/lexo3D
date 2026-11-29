@@ -133,6 +133,16 @@ CREATE TABLE IF NOT EXISTS word_rejections (
   UNIQUE (word_id, user_id)
 );
 
+CREATE TABLE IF NOT EXISTS room_invitations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  from_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_room_inv_to_status ON room_invitations(to_user_id, status);
+
 CREATE TABLE IF NOT EXISTS round_results (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   round_id INTEGER NOT NULL REFERENCES rounds(id) ON DELETE CASCADE,

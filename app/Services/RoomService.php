@@ -424,6 +424,20 @@ final class RoomService
                   CONSTRAINT fk_word_rejections_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
             );
+            $pdo->exec(
+                "CREATE TABLE IF NOT EXISTS room_invitations (
+                  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                  room_id INT UNSIGNED NOT NULL,
+                  from_user_id INT UNSIGNED NOT NULL,
+                  to_user_id INT UNSIGNED NOT NULL,
+                  status ENUM('pending', 'accepted', 'declined') NOT NULL DEFAULT 'pending',
+                  created_at DATETIME NOT NULL,
+                  KEY idx_room_inv_to_status (to_user_id, status),
+                  CONSTRAINT fk_room_inv_room FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
+                  CONSTRAINT fk_room_inv_from FOREIGN KEY (from_user_id) REFERENCES users(id) ON DELETE CASCADE,
+                  CONSTRAINT fk_room_inv_to FOREIGN KEY (to_user_id) REFERENCES users(id) ON DELETE CASCADE
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+            );
         } else {
             $pdo->exec(
                 'CREATE TABLE IF NOT EXISTS word_rejections (
@@ -434,6 +448,164 @@ final class RoomService
                   UNIQUE (word_id, user_id)
                 )'
             );
+            $pdo->exec(
+                "CREATE TABLE IF NOT EXISTS room_invitations (
+                  id INTEGER PRIMARY KEY AUTOINCREMENT,
+                  room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+                  from_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                  to_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                  status TEXT NOT NULL DEFAULT 'pending',
+                  created_at TEXT NOT NULL
+                )"
+            );
         }
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public static function searchInvitableUsers(int $excludeUserId, string $query = ''): array
+    {
+        $pdo = Database::connection();
+        $q = trim($query);
+        if ($q !== '') {
+            $stmt = $pdo->prepare(
+                'SELECT id, display_name, avatar_url, avatar_color, is_guest
+                 FROM users
+                 WHERE id != ? AND status = ? AND LOWER(display_name) LIKE LOWER(?)
+                 ORDER BY is_guest ASC, id DESC
+                 LIMIT 20'
+            );
+            $stmt->execute([$excludeUserId, 'active', '%' . $q . '%']);
+        } else {
+            $stmt = $pdo->prepare(
+                'SELECT id, display_name, avatar_url, avatar_color, is_guest
+                 FROM users
+                 WHERE id != ? AND status = ?
+                 ORDER BY is_guest ASC, id DESC
+                 LIMIT 20'
+            );
+            $stmt->execute([$excludeUserId, 'active']);
+        }
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function sendInvitation(int $roomId, int $fromUserId, string $target): array
+    {
+        $pdo = Database::connection();
+        self::ensureRoomSchemaColumns($pdo);
+
+        $rStmt = $pdo->prepare('SELECT * FROM rooms WHERE id = ? LIMIT 1');
+        $rStmt->execute([$roomId]);
+        $room = $rStmt->fetch();
+        if (!$room || $room['status'] !== 'waiting') {
+            throw new RuntimeException('La sala ya no está esperando jugadores.');
+        }
+
+        $targetClean = trim($target);
+        if ($targetClean === '') {
+            throw new RuntimeException('Escribí o elegí el apodo de la persona a invitar.');
+        }
+
+        if (ctype_digit($targetClean)) {
+            $uStmt = $pdo->prepare('SELECT id, display_name FROM users WHERE id = ? AND id != ? LIMIT 1');
+            $uStmt->execute([(int) $targetClean, $fromUserId]);
+        } else {
+            $uStmt = $pdo->prepare(
+                'SELECT id, display_name FROM users
+                 WHERE LOWER(display_name) = LOWER(?) AND id != ?
+                 ORDER BY is_guest ASC, id DESC LIMIT 1'
+            );
+            $uStmt->execute([$targetClean, $fromUserId]);
+        }
+        $toUser = $uStmt->fetch();
+        if (!$toUser) {
+            throw new RuntimeException("No encontramos a nadie con el apodo \"{$targetClean}\" en la app.");
+        }
+
+        $toUserId = (int) $toUser['id'];
+        $now = Database::nowUtc();
+
+        // Evitar duplicados pendientes en la misma sala
+        $dupStmt = $pdo->prepare(
+            'SELECT id FROM room_invitations WHERE room_id = ? AND to_user_id = ? AND status = ? LIMIT 1'
+        );
+        $dupStmt->execute([$roomId, $toUserId, 'pending']);
+        $existingId = $dupStmt->fetchColumn();
+        if ($existingId) {
+            $pdo->prepare('UPDATE room_invitations SET created_at = ?, from_user_id = ? WHERE id = ?')
+                ->execute([$now, $fromUserId, (int) $existingId]);
+            return ['id' => (int) $existingId, 'to_display_name' => (string) $toUser['display_name']];
+        }
+
+        $ins = $pdo->prepare(
+            'INSERT INTO room_invitations (room_id, from_user_id, to_user_id, status, created_at)
+             VALUES (?, ?, ?, ?, ?)'
+        );
+        $ins->execute([$roomId, $fromUserId, $toUserId, 'pending', $now]);
+
+        return [
+            'id' => (int) $pdo->lastInsertId(),
+            'to_user_id' => $toUserId,
+            'to_display_name' => (string) $toUser['display_name'],
+        ];
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public static function getPendingInvitations(int $userId): array
+    {
+        $pdo = Database::connection();
+        self::ensureRoomSchemaColumns($pdo);
+
+        $stmt = $pdo->prepare(
+            "SELECT ri.id, ri.room_id, ri.created_at,
+                    r.code AS room_code, r.name AS room_name, r.round_count, r.round_duration_seconds,
+                    u.display_name AS from_name, u.avatar_url AS from_avatar_url, u.avatar_color AS from_avatar_color
+             FROM room_invitations ri
+             JOIN rooms r ON r.id = ri.room_id
+             JOIN users u ON u.id = ri.from_user_id
+             WHERE ri.to_user_id = ? AND ri.status = 'pending' AND r.status = 'waiting'
+             ORDER BY ri.id DESC
+             LIMIT 3"
+        );
+        $stmt->execute([$userId]);
+        return $stmt->fetchAll();
+    }
+
+    public static function respondInvitation(int $invitationId, int $userId, string $action): ?string
+    {
+        $pdo = Database::connection();
+        self::ensureRoomSchemaColumns($pdo);
+
+        $stmt = $pdo->prepare(
+            'SELECT ri.*, r.code AS room_code, r.status AS room_status
+             FROM room_invitations ri
+             JOIN rooms r ON r.id = ri.room_id
+             WHERE ri.id = ? AND ri.to_user_id = ? LIMIT 1'
+        );
+        $stmt->execute([$invitationId, $userId]);
+        $inv = $stmt->fetch();
+        if (!$inv) {
+            throw new RuntimeException('Invitación no encontrada.');
+        }
+
+        $newStatus = $action === 'accept' ? 'accepted' : 'declined';
+        $pdo->prepare('UPDATE room_invitations SET status = ? WHERE id = ?')
+            ->execute([$newStatus, $invitationId]);
+
+        if ($newStatus === 'accepted') {
+            if ($inv['room_status'] !== 'waiting') {
+                throw new RuntimeException('La partida de esta sala ya comenzó o finalizó.');
+            }
+            self::joinRoom($userId, (string) $inv['room_code']);
+            return (string) $inv['room_code'];
+        }
+
+        return null;
     }
 }

@@ -82,6 +82,10 @@ match (true) {
     $method === 'POST' && $uriPath === '/api/room/rematch' => ApiController::rematch(),
     $method === 'GET' && $uriPath === '/api/match/detail' => ApiController::matchDetail(),
     $method === 'GET' && $uriPath === '/api/round/photo' => ApiController::roundPhoto(),
+    $method === 'GET' && $uriPath === '/api/users/search' => ApiController::searchUsers(),
+    $method === 'POST' && $uriPath === '/api/room/invite' => ApiController::invitePlayer(),
+    $method === 'GET' && $uriPath === '/api/invitations/pending' => ApiController::pendingInvitations(),
+    $method === 'POST' && $uriPath === '/api/invitations/respond' => ApiController::respondInvitation(),
 
     default => (static function (): void {
         http_response_code(404);

@@ -764,7 +764,9 @@
   const renderLobbyView = (s) => {
     const r = s.room;
     const shareUrl = `${window.location.origin}/join?code=${encodeURIComponent(r.code)}`;
-    const initialInvitee = (new URLSearchParams(window.location.search).get('invitado') || '').trim();
+    const params = new URLSearchParams(window.location.search);
+    const initialInvitee = (params.get('invitado') || '').trim();
+    const initialInviteeSent = params.get('invitado_ok') === '1';
     const scoringLabel = r.scoring_mode === 'length' ? '📏 Por longitud' : '🔢 Por cantidad';
     const validLabel = r.validation_mode === 'dictionary' ? '📖 Diccionario ES' : '🎲 Mesa libre';
 
@@ -793,11 +795,13 @@
 
           <div class="lx-card-soft" style="display:flex;flex-direction:column;gap:10px;">
             <label for="invitee-name-input" class="lx-label" style="margin:0;">💌 Invitación directa a una persona</label>
-            <input id="invitee-name-input" type="text" maxlength="32" value="${esc(initialInvitee)}" placeholder="Nombre de tu amigo/a (opcional)" class="lx-input">
+            <input id="invitee-name-input" type="text" list="lexo-users-datalist" maxlength="32" value="${esc(initialInvitee)}" placeholder="Apodo en la app (ej: Sofía)" class="lx-input" autocomplete="off">
             <div style="display:flex;flex-wrap:wrap;gap:8px;">
-              <button type="button" id="btn-invite-wa" class="lx-btn lx-btn-emerald lx-btn-sm">💬 Enviar por WhatsApp</button>
-              <button type="button" id="btn-invite-share" class="lx-btn lx-btn-cream lx-btn-sm">📲 Compartir invitación</button>
+              <button type="button" id="btn-invite-app" class="lx-btn lx-btn-indigo lx-btn-sm">🔔 Invitar en la app</button>
+              <button type="button" id="btn-invite-wa" class="lx-btn lx-btn-emerald lx-btn-sm">💬 WhatsApp</button>
+              <button type="button" id="btn-invite-share" class="lx-btn lx-btn-cream lx-btn-sm">📲 Compartir</button>
             </div>
+            <div id="invitee-feedback" class="lx-hint" style="font-weight:800;">${initialInviteeSent && initialInvitee ? `<span style="color:var(--lx-emerald);">✓ ¡Invitación enviada! A ${esc(initialInvitee)} le aparecerá un popup en la app.</span>` : ''}</div>
           </div>
 
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
@@ -861,6 +865,26 @@
       const btn = e.currentTarget;
       btn.textContent = '✓ ¡Enlace copiado!';
       setTimeout(() => { btn.textContent = '📋 Copiar enlace'; }, 1400);
+    });
+
+    document.getElementById('btn-invite-app')?.addEventListener('click', async (e) => {
+      const target = (document.getElementById('invitee-name-input')?.value || '').trim();
+      const fb = document.getElementById('invitee-feedback');
+      if (!target) {
+        if (fb) fb.innerHTML = '<span style="color:var(--lx-crimson);">Escribí o elegí el apodo de la persona primero.</span>';
+        return;
+      }
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      const res = await apiPost('/api/room/invite', { code: roomCode, target });
+      btn.disabled = false;
+      if (res.ok) {
+        if (fb) fb.innerHTML = `<span style="color:var(--lx-emerald);">✓ ¡Invitación enviada! A ${esc(res.invitation.to_display_name)} le aparecerá un popup en su pantalla.</span>`;
+        playTone('ok');
+      } else {
+        if (fb) fb.innerHTML = `<span style="color:var(--lx-crimson);">${esc(res.error || 'No se pudo enviar.')}</span>`;
+        playTone('err');
+      }
     });
 
     document.getElementById('btn-invite-wa')?.addEventListener('click', () => {
@@ -1643,4 +1667,82 @@
 
   renderRoomUI(currentState, true);
   pollTimeout = setTimeout(() => pollState(false), nextIntervalMs(currentState));
+})();
+
+// --- 9. Invitaciones en vivo (datalist de jugadores + popup entrante en cualquier pantalla) ---
+(() => {
+  const userId = window.__LEXO_USER_ID__;
+  const csrf = window.__LEXO_CSRF__ || '';
+  if (!userId) return;
+
+  const datalist = document.getElementById('lexo-users-datalist');
+  if (datalist) {
+    fetch('/api/users/search', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((json) => {
+        if (!json.ok || !Array.isArray(json.users)) return;
+        datalist.innerHTML = json.users
+          .map((u) => `<option value="${String(u.display_name || '').replace(/"/g, '&quot;')}"></option>`)
+          .join('');
+      })
+      .catch(() => {});
+  }
+
+  const dlg = document.getElementById('incoming-invite-dialog');
+  const bodyEl = document.getElementById('incoming-invite-body');
+  const acceptBtn = document.getElementById('btn-accept-invite');
+  const declineBtn = document.getElementById('btn-decline-invite');
+  if (!dlg || !bodyEl || !acceptBtn || !declineBtn) return;
+
+  let activeInvite = null;
+  let shownInviteId = 0;
+
+  const currentRoomCode = window.__LEXO_INITIAL_STATE__?.room?.code || '';
+
+  const respondInvite = async (action) => {
+    if (!activeInvite) return;
+    const invId = activeInvite.id;
+    acceptBtn.disabled = true;
+    declineBtn.disabled = true;
+    try {
+      const res = await fetch('/api/invitations/respond', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+        body: JSON.stringify({ invitation_id: invId, action }),
+      });
+      const json = await res.json();
+      if (action === 'accept' && json.ok && json.room_code) {
+        window.location.href = `/sala?code=${encodeURIComponent(json.room_code)}`;
+        return;
+      }
+    } catch (_) {}
+    acceptBtn.disabled = false;
+    declineBtn.disabled = false;
+    activeInvite = null;
+    if (dlg.open) dlg.close();
+  };
+
+  acceptBtn.addEventListener('click', () => respondInvite('accept'));
+  declineBtn.addEventListener('click', () => respondInvite('decline'));
+
+  const pollInvites = async () => {
+    if (document.visibilityState !== 'hidden' && !dlg.open) {
+      try {
+        const res = await fetch('/api/invitations/pending', { cache: 'no-store' });
+        const json = await res.json();
+        if (json.ok && Array.isArray(json.invitations) && json.invitations.length > 0) {
+          const inv = json.invitations[0];
+          if (inv.room_code !== currentRoomCode && Number(inv.id) !== shownInviteId) {
+            shownInviteId = Number(inv.id);
+            activeInvite = inv;
+            bodyEl.innerHTML = `<strong>${String(inv.from_name || '').replace(/[<>&]/g, '')}</strong> te invitó a la sala <strong>"${String(inv.room_name || '').replace(/[<>&]/g, '')}"</strong> (código <strong>${String(inv.room_code || '')}</strong> · ${inv.round_count} rondas).`;
+            dlg.showModal();
+          }
+        }
+      } catch (_) {}
+    }
+    setTimeout(pollInvites, 4000);
+  };
+
+  setTimeout(pollInvites, 1500);
 })();

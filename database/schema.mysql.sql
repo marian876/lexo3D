@@ -148,6 +148,19 @@ CREATE TABLE IF NOT EXISTS word_rejections (
   CONSTRAINT fk_word_rejections_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS room_invitations (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  room_id INT UNSIGNED NOT NULL,
+  from_user_id INT UNSIGNED NOT NULL,
+  to_user_id INT UNSIGNED NOT NULL,
+  status ENUM('pending', 'accepted', 'declined') NOT NULL DEFAULT 'pending',
+  created_at DATETIME NOT NULL,
+  KEY idx_room_inv_to_status (to_user_id, status),
+  CONSTRAINT fk_room_inv_room FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
+  CONSTRAINT fk_room_inv_from FOREIGN KEY (from_user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_room_inv_to FOREIGN KEY (to_user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS round_results (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   round_id INT UNSIGNED NOT NULL,

@@ -172,6 +172,55 @@ final class ApiController
         }
     }
 
+    public static function searchUsers(): never
+    {
+        $user = self::requireAuthJson();
+        $q = (string) ($_GET['q'] ?? '');
+        $users = RoomService::searchInvitableUsers((int) $user['id'], $q);
+        Response::json(['ok' => true, 'users' => $users]);
+    }
+
+    public static function invitePlayer(): never
+    {
+        $user = self::requireAuthJson();
+        self::requireCsrfJson();
+        $body = self::jsonBody();
+
+        try {
+            $room = RoomService::findByCode((string) ($body['code'] ?? ''));
+            if (!$room) {
+                Response::json(['ok' => false, 'error' => 'Sala no encontrada.'], 404);
+            }
+            $inv = RoomService::sendInvitation((int) $room['id'], (int) $user['id'], (string) ($body['target'] ?? ''));
+            Response::json(['ok' => true, 'invitation' => $inv]);
+        } catch (\Throwable $e) {
+            Response::json(['ok' => false, 'error' => $e->getMessage()], 422);
+        }
+    }
+
+    public static function pendingInvitations(): never
+    {
+        $user = self::requireAuthJson();
+        $invitations = RoomService::getPendingInvitations((int) $user['id']);
+        Response::json(['ok' => true, 'invitations' => $invitations]);
+    }
+
+    public static function respondInvitation(): never
+    {
+        $user = self::requireAuthJson();
+        self::requireCsrfJson();
+        $body = self::jsonBody();
+
+        try {
+            $invId = (int) ($body['invitation_id'] ?? 0);
+            $action = (string) ($body['action'] ?? 'decline');
+            $code = RoomService::respondInvitation($invId, (int) $user['id'], $action);
+            Response::json(['ok' => true, 'room_code' => $code]);
+        } catch (\Throwable $e) {
+            Response::json(['ok' => false, 'error' => $e->getMessage()], 422);
+        }
+    }
+
     public static function roundPhoto(): never
     {
         $user = AuthService::currentUser();

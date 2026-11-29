@@ -25,7 +25,7 @@ $csrf = Session::csrfToken();
   <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg">
   <link rel="apple-touch-icon" href="/assets/img/icon-192.png">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="stylesheet" href="/assets/css/lexo.css?v=18">
+  <link rel="stylesheet" href="/assets/css/lexo.css?v=19">
 </head>
 <body>
   <header class="lx-header">
@@ -145,10 +145,28 @@ $csrf = Session::csrfToken();
     </div>
   </dialog>
 
+  <?php if (!empty($user)): ?>
+    <datalist id="lexo-users-datalist"></datalist>
+
+    <!-- Popup de Invitación Entrante en vivo -->
+    <dialog id="incoming-invite-dialog" closedby="any" aria-labelledby="incoming-invite-title">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <span class="lx-chip lx-chip-gold">💌 Invitación a jugar</span>
+        <button type="button" class="lx-btn-icon" command="close" commandfor="incoming-invite-dialog" data-close-dialog aria-label="Cerrar">✕</button>
+      </div>
+      <h1 id="incoming-invite-title" style="margin:0 0 6px;font-size:1.3rem;font-weight:900;">¡Te invitaron a una sala!</h1>
+      <p id="incoming-invite-body" class="lx-hint" style="margin:0 0 14px;font-size:0.95rem;"></p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button type="button" id="btn-accept-invite" class="lx-btn lx-btn-emerald lx-btn-lg" style="flex:1;">✅ Entrar a la sala</button>
+        <button type="button" id="btn-decline-invite" class="lx-btn lx-btn-cream lx-btn-lg">✕ Ahora no</button>
+      </div>
+    </dialog>
+  <?php endif; ?>
+
   <script>
     window.__LEXO_CSRF__ = <?= json_encode($csrf, JSON_UNESCAPED_SLASHES) ?>;
     window.__LEXO_USER_ID__ = <?= json_encode($user ? (int) $user['id'] : null) ?>;
   </script>
-  <script src="/assets/js/lexo.js?v=18" defer></script>
+  <script src="/assets/js/lexo.js?v=19" defer></script>
 </body>
 </html>
