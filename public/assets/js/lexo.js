@@ -570,7 +570,26 @@
   const pendingPhotos = { start: null, next: null };
 
   const promptDiceLetters = (minLen = 3) => new Promise((resolve) => {
-    const dlg = document.getElementById('dice-letters-dialog');
+    let dlg = document.getElementById('dice-letters-dialog');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'dice-letters-dialog';
+      dlg.setAttribute('closedby', 'any');
+      dlg.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+          <h1 style="margin:0;font-size:1.2rem;font-weight:900;">🎲 Letras de los dados</h1>
+          <button type="button" class="lx-btn-icon" data-close-dice-dlg aria-label="Cerrar">✕</button>
+        </div>
+        <p class="lx-hint" style="margin:0 0 12px;">Ingresá las letras que salieron en Lexo3D para validar las palabras de esta ronda.</p>
+        <form id="dice-letters-modal-form" style="display:flex;flex-direction:column;gap:12px;" autocomplete="off">
+          <input id="modal-dice-letters" type="text" maxlength="30" placeholder="Ej: A E L O R S T" class="lx-input lx-input-code" autocapitalize="characters" autocomplete="off" required>
+          <div id="modal-dice-error" class="lx-hint" style="color:var(--lx-crimson);font-weight:800;"></div>
+          <button type="submit" class="lx-btn lx-btn-coral lx-btn-lg lx-btn-block">🚀 Confirmar e iniciar</button>
+        </form>
+      `;
+      document.body.appendChild(dlg);
+      dlg.querySelector('[data-close-dice-dlg]')?.addEventListener('click', () => dlg.close());
+    }
     const form = document.getElementById('dice-letters-modal-form');
     const input = document.getElementById('modal-dice-letters');
     const errEl = document.getElementById('modal-dice-error');

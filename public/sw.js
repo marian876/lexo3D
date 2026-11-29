@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lexo-shell-v17';
+const CACHE_NAME = 'lexo-shell-v18';
 const PRECACHE_URLS = [
   '/assets/css/lexo.css',
   '/assets/js/lexo.js',
@@ -50,7 +50,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Recursos estáticos: Stale-while-revalidate
+  // JS y CSS: Network-first para que los cambios se vean de inmediato al actualizar
+  if (url.pathname.startsWith('/assets/js/') || url.pathname.startsWith('/assets/css/')) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // Resto de recursos estáticos (imágenes, manifest): Stale-while-revalidate
   if (url.pathname.startsWith('/assets/') || url.pathname === '/manifest.webmanifest') {
     event.respondWith(
       caches.match(req).then((cached) => {
