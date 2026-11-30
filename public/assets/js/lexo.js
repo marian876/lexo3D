@@ -495,7 +495,7 @@
   const practiceDiceInput = document.getElementById('practice-dice-letters');
   if (practiceDiceMode && practiceDiceWrap) {
     practiceDiceMode.addEventListener('change', () => {
-      const enabled = practiceDiceMode.value === '1';
+      const enabled = practiceDiceMode.value === '1' || practiceDiceMode.value === '2';
       practiceDiceWrap.hidden = !enabled;
       if (practiceDiceInput) practiceDiceInput.required = enabled;
     });
@@ -812,7 +812,7 @@
             <span class="lx-chip">🔡 Mín. ${r.min_word_length} letras</span>
             <span class="lx-chip">${Number(r.sound_enabled ?? 1) === 1 ? '🔊 Con sonido (10s)' : '🔇 Sin sonido'}</span>
             ${r.theme_topic ? `<span class="lx-chip lx-chip-gold">🎯 Tema: ${esc(r.theme_topic)}</span>` : ''}
-            ${Number(r.dice_control_enabled ?? 0) === 1 ? `<span class="lx-chip">🛡️ Control de dados</span>` : ''}
+            ${Number(r.dice_control_enabled ?? 0) === 1 ? `<span class="lx-chip">${Number(r.show_dice_letters ?? 0) === 1 ? '👁️ Control + letras en pantalla' : '🛡️ Control de dados'}</span>` : ''}
             ${Number(r.remote_photo_mode ?? 0) === 1 ? `<span class="lx-chip lx-chip-green">📸 A distancia (con foto)</span>` : ''}
             ${Number(r.unique_words_mode ?? 0) === 1 ? `<span class="lx-chip">✨ Palabras únicas</span>` : ''}
           </div>
@@ -1019,6 +1019,15 @@
             <div id="live-timer-bar" class="lx-progress-fill" style="width:100%;"></div>
           </div>
         </div>
+
+        ${round.dice_letters ? `
+          <div class="lx-card" style="padding:12px;text-align:center;">
+            <div class="lx-hint" style="font-weight:800;text-transform:uppercase;margin-bottom:8px;">🎲 Letras de esta ronda</div>
+            <div class="lx-dice-rack">
+              ${Array.from(String(round.dice_letters)).map((ch) => `<span class="lx-die-tile">${esc(ch)}</span>`).join('')}
+            </div>
+          </div>
+        ` : ''}
 
         ${round.dice_photo_url ? `
           <div class="lx-card" style="padding:12px;text-align:center;">

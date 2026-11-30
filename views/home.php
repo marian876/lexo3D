@@ -444,7 +444,8 @@ $roomCfg = $config['room'];
               <label for="room-dice-control" class="lx-label">Control de dados</label>
               <select id="room-dice-control" name="dice_control_enabled" class="lx-select">
                 <option value="0" selected>🎲 Sin control (rápido)</option>
-                <option value="1">🛡️ Validar letras de dados</option>
+                <option value="1">🛡️ Validar letras (ocultas en pantalla)</option>
+                <option value="2">👁️ Validar y mostrar letras en pantalla</option>
               </select>
             </div>
 
@@ -559,7 +560,8 @@ $roomCfg = $config['room'];
           <label for="practice-dice-mode" class="lx-label">Control de dados</label>
           <select id="practice-dice-mode" name="dice_control_enabled" class="lx-select">
             <option value="0" selected>🎲 Sin control (rápido)</option>
-            <option value="1">🛡️ Validar contra letras de mis dados</option>
+            <option value="1">🛡️ Validar letras (ocultas en pantalla)</option>
+            <option value="2">👁️ Validar y mostrar letras en pantalla</option>
           </select>
         </div>
 

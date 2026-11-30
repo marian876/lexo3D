@@ -55,7 +55,9 @@ final class RoomService
         }
 
         $soundEnabled = ((string) ($input['sound_enabled'] ?? '1')) === '0' ? 0 : 1;
-        $diceControlEnabled = ((string) ($input['dice_control_enabled'] ?? '0')) === '1' ? 1 : 0;
+        $rawDiceControl = (string) ($input['dice_control_enabled'] ?? '0');
+        $diceControlEnabled = in_array($rawDiceControl, ['1', '2'], true) ? 1 : 0;
+        $showDiceLetters = ($diceControlEnabled === 1 && ($rawDiceControl === '2' || ((string) ($input['show_dice_letters'] ?? '0')) === '1')) ? 1 : 0;
         $uniqueWordsMode = (!$isPractice && ((string) ($input['unique_words_mode'] ?? '0')) === '1') ? 1 : 0;
         $remotePhotoMode = (!$isPractice && ((string) ($input['remote_photo_mode'] ?? '0')) === '1') ? 1 : 0;
         $rawBotLevel = (string) ($input['bot_level'] ?? '');
@@ -71,8 +73,8 @@ final class RoomService
         $pdo->beginTransaction();
         try {
             $stmt = $pdo->prepare(
-                'INSERT INTO rooms (code, name, host_user_id, status, max_players, round_count, round_duration_seconds, scoring_mode, validation_mode, min_word_length, sound_enabled, dice_control_enabled, unique_words_mode, remote_photo_mode, bot_level, theme_topic, language, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO rooms (code, name, host_user_id, status, max_players, round_count, round_duration_seconds, scoring_mode, validation_mode, min_word_length, sound_enabled, dice_control_enabled, show_dice_letters, unique_words_mode, remote_photo_mode, bot_level, theme_topic, language, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $stmt->execute([
                 $code,
@@ -87,6 +89,7 @@ final class RoomService
                 $minLength,
                 $soundEnabled,
                 $diceControlEnabled,
+                $showDiceLetters,
                 $uniqueWordsMode,
                 $remotePhotoMode,
                 $botLevel,
@@ -355,9 +358,12 @@ final class RoomService
                         );
                     }
                 }
+                $showLettersOnScreen = (int) ($match['show_dice_letters_snapshot'] ?? $room['show_dice_letters'] ?? 0) === 1;
                 if ($round['status'] === 'active') {
-                    // Nunca exponer las letras de los dados en pantalla durante la ronda activa
-                    unset($round['dice_letters']);
+                    if (!$showLettersOnScreen) {
+                        // Nunca exponer las letras de los dados en pantalla durante la ronda activa salvo que la sala lo habilite
+                        unset($round['dice_letters']);
+                    }
                 } else {
                     $roundResults = MatchService::getRoundResultsWithWords((int) $round['id']);
                 }
@@ -418,11 +424,13 @@ final class RoomService
             ['users', 'profile_public', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 1' : 'INTEGER NOT NULL DEFAULT 1'],
             ['rooms', 'sound_enabled', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 1' : 'INTEGER NOT NULL DEFAULT 1'],
             ['rooms', 'dice_control_enabled', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'],
+            ['rooms', 'show_dice_letters', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'],
             ['rooms', 'unique_words_mode', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'],
             ['rooms', 'remote_photo_mode', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'],
             ['rooms', 'bot_level', $isMysql ? 'VARCHAR(24) NULL' : 'TEXT NULL'],
             ['rooms', 'theme_topic', $isMysql ? 'VARCHAR(60) NULL' : 'TEXT NULL'],
             ['matches', 'dice_control_snapshot', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'],
+            ['matches', 'show_dice_letters_snapshot', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'],
             ['matches', 'unique_words_snapshot', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'],
             ['matches', 'remote_photo_snapshot', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'],
             ['matches', 'theme_topic_snapshot', $isMysql ? 'VARCHAR(60) NULL' : 'TEXT NULL'],

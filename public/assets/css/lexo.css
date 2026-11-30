@@ -1593,3 +1593,26 @@ dialog::backdrop {
   box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.25);
   transform: scale(1.06);
 }
+
+.lx-dice-rack {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.lx-die-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #FFFDF8 0%, #F3EAD8 100%);
+  color: #1E1B4B;
+  border: 2px solid #D6C7AE;
+  box-shadow: 0 3px 0 #C2B092;
+  font-weight: 900;
+  font-size: 1.15rem;
+  letter-spacing: 0.02em;
+}

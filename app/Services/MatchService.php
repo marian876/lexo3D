@@ -73,8 +73,8 @@ final class MatchService
                 ->execute(['playing', $now, $roomId]);
 
             $mStmt = $pdo->prepare(
-                'INSERT INTO matches (room_id, status, scoring_mode_snapshot, validation_mode_snapshot, min_word_length_snapshot, dice_control_snapshot, remote_photo_snapshot, unique_words_snapshot, theme_topic_snapshot, round_count_snapshot, round_duration_snapshot, started_at, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO matches (room_id, status, scoring_mode_snapshot, validation_mode_snapshot, min_word_length_snapshot, dice_control_snapshot, show_dice_letters_snapshot, remote_photo_snapshot, unique_words_snapshot, theme_topic_snapshot, round_count_snapshot, round_duration_snapshot, started_at, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $mStmt->execute([
                 $roomId,
@@ -83,6 +83,7 @@ final class MatchService
                 $room['validation_mode'],
                 (int) $room['min_word_length'],
                 (int) ($room['dice_control_enabled'] ?? 0),
+                (int) ($room['show_dice_letters'] ?? 0),
                 $remotePhotoMode,
                 (int) ($room['unique_words_mode'] ?? 0),
                 $room['theme_topic'] ?? null,
