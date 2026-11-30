@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS users (
   avatar_color TEXT NOT NULL DEFAULT '#FF5A36',
   is_guest INTEGER NOT NULL DEFAULT 0,
   show_in_ranking INTEGER NOT NULL DEFAULT 1,
+  profile_public INTEGER NOT NULL DEFAULT 1,
   role TEXT NOT NULL DEFAULT 'player',
   status TEXT NOT NULL DEFAULT 'active',
   created_at TEXT NOT NULL,

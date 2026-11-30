@@ -5,14 +5,15 @@ use App\Services\AuthService;
 use App\Support\Response;
 
 /**
- * Partial reutilizable para elegir visibilidad (público/privado) y avatar liviano.
+ * Partial reutilizable para elegir visibilidad (perfil y ranking por separado) y avatar liviano.
  * Variables esperadas opcionales:
  * - $prefsUser: array<string, mixed>|null
  * - $prefsIdPrefix: string
  */
 $u = $prefsUser ?? null;
 $idPrefix = $prefsIdPrefix ?? 'prefs';
-$isPublic = $u ? ((int) ($u['show_in_ranking'] ?? 1) === 1) : true;
+$isProfilePublic = $u ? ((int) ($u['profile_public'] ?? 1) === 1) : true;
+$isRankingPublic = $u ? ((int) ($u['show_in_ranking'] ?? 1) === 1) : true;
 $currentAvatar = (string) ($u['avatar_url'] ?? '');
 $hasExternalPhoto = $currentAvatar !== '' && !AuthService::isPresetAvatar($currentAvatar);
 $selectedAvatar = $hasExternalPhoto
@@ -23,18 +24,52 @@ $initialChar = $u && !empty($u['display_name'])
     : '★';
 $avatarColor = (string) ($u['avatar_color'] ?? '#6D28D9');
 ?>
-<div class="lx-field">
-  <span class="lx-label">Visibilidad de tu perfil</span>
-  <div class="lx-vis-toggle" role="radiogroup" aria-label="Visibilidad del perfil">
-    <label class="lx-vis-option">
-      <input type="radio" name="profile_visibility" value="public" <?= $isPublic ? 'checked' : '' ?>>
-      <span>🌐 Público <small>Visible en el Ranking</small></span>
-    </label>
-    <label class="lx-vis-option">
-      <input type="radio" name="profile_visibility" value="private" <?= !$isPublic ? 'checked' : '' ?>>
-      <span>🔒 Privado <small>Oculto del Ranking</small></span>
-    </label>
-  </div>
+<div class="lx-field" style="gap:8px;">
+  <span class="lx-label">Privacidad</span>
+
+  <label class="lx-switch-row" for="<?= Response::e($idPrefix) ?>-profile-public">
+    <span class="lx-switch-text">
+      <strong>👤 Perfil</strong>
+      <small>Activado: público para invitaciones · Desactivado: privado</small>
+    </span>
+    <span class="lx-switch-control">
+      <input type="hidden" name="profile_public" value="0">
+      <input
+        id="<?= Response::e($idPrefix) ?>-profile-public"
+        type="checkbox"
+        class="lx-switch-input"
+        name="profile_public"
+        value="1"
+        <?= $isProfilePublic ? 'checked' : '' ?>
+      >
+      <span class="lx-switch-pill" aria-hidden="true">
+        <span class="lx-switch-on">Público</span>
+        <span class="lx-switch-off">Privado</span>
+      </span>
+    </span>
+  </label>
+
+  <label class="lx-switch-row" for="<?= Response::e($idPrefix) ?>-ranking-public">
+    <span class="lx-switch-text">
+      <strong>🏆 Ranking</strong>
+      <small>Activado: aparecés en el Ranking · Desactivado: privado</small>
+    </span>
+    <span class="lx-switch-control">
+      <input type="hidden" name="show_in_ranking" value="0">
+      <input
+        id="<?= Response::e($idPrefix) ?>-ranking-public"
+        type="checkbox"
+        class="lx-switch-input"
+        name="show_in_ranking"
+        value="1"
+        <?= $isRankingPublic ? 'checked' : '' ?>
+      >
+      <span class="lx-switch-pill" aria-hidden="true">
+        <span class="lx-switch-on">Público</span>
+        <span class="lx-switch-off">Privado</span>
+      </span>
+    </span>
+  </label>
 </div>
 
 <div class="lx-field">

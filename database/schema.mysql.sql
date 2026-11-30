@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS users (
   avatar_color VARCHAR(16) NOT NULL DEFAULT '#FF5A36',
   is_guest TINYINT(1) NOT NULL DEFAULT 0,
   show_in_ranking TINYINT(1) NOT NULL DEFAULT 1,
+  profile_public TINYINT(1) NOT NULL DEFAULT 1,
   role ENUM('player', 'admin', 'bot') NOT NULL DEFAULT 'player',
   status ENUM('active', 'suspended') NOT NULL DEFAULT 'active',
   created_at DATETIME NOT NULL,

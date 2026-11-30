@@ -54,7 +54,8 @@ final class AuthService
     public static function loginAsGuest(
         string $displayName,
         bool $showInRanking = true,
-        ?string $avatarUrl = null
+        ?string $avatarUrl = null,
+        bool $profilePublic = true
     ): array {
         $cleanName = self::sanitizeDisplayName($displayName);
         if ($cleanName === '') {
@@ -68,10 +69,21 @@ final class AuthService
         $safeAvatar = ($avatarUrl !== null && self::isPresetAvatar($avatarUrl)) ? $avatarUrl : null;
 
         $stmt = $pdo->prepare(
-            'INSERT INTO users (display_name, avatar_url, avatar_color, is_guest, show_in_ranking, role, status, created_at, updated_at, last_login_at)
-             VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO users (display_name, avatar_url, avatar_color, is_guest, show_in_ranking, profile_public, role, status, created_at, updated_at, last_login_at)
+             VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)'
         );
-        $stmt->execute([$cleanName, $safeAvatar, $color, $showInRanking ? 1 : 0, 'player', 'active', $now, $now, $now]);
+        $stmt->execute([
+            $cleanName,
+            $safeAvatar,
+            $color,
+            $showInRanking ? 1 : 0,
+            $profilePublic ? 1 : 0,
+            'player',
+            'active',
+            $now,
+            $now,
+            $now,
+        ]);
         $userId = (int) $pdo->lastInsertId();
 
         self::ensureStatsRow($userId);
@@ -84,7 +96,8 @@ final class AuthService
         int $userId,
         string $displayName,
         ?bool $showInRanking = null,
-        ?string $avatarChoice = null
+        ?string $avatarChoice = null,
+        ?bool $profilePublic = null
     ): string {
         $clean = self::sanitizeDisplayName($displayName);
         if (mb_strlen($clean, 'UTF-8') < 2) {
@@ -100,6 +113,11 @@ final class AuthService
         if ($showInRanking !== null) {
             $fields[] = 'show_in_ranking = ?';
             $params[] = $showInRanking ? 1 : 0;
+        }
+
+        if ($profilePublic !== null) {
+            $fields[] = 'profile_public = ?';
+            $params[] = $profilePublic ? 1 : 0;
         }
 
         if ($avatarChoice !== null && $avatarChoice !== 'keep') {

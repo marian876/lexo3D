@@ -1471,50 +1471,89 @@ dialog::backdrop {
   font-weight: 700;
 }
 
-/* Selector de visibilidad (Público / Privado) y Avatares livianos */
-.lx-vis-toggle {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.lx-vis-option {
-  position: relative;
+/* Interruptores independientes (Perfil público/privado y Ranking público/privado) */
+.lx-switch-row {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1.5px solid var(--lx-border);
+  background: var(--lx-surface-soft, #FFFDF9);
   cursor: pointer;
 }
 
-.lx-vis-option input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.lx-vis-option span {
-  width: 100%;
+.lx-switch-text {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 9px 11px;
-  border-radius: 12px;
-  border: 2px solid var(--lx-border);
-  background: #FFFDF9;
-  font-weight: 800;
-  font-size: 0.86rem;
-  color: var(--lx-ink);
-  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  min-width: 0;
 }
 
-.lx-vis-option small {
-  font-size: 0.72rem;
+.lx-switch-text strong {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--lx-ink);
+}
+
+.lx-switch-text small {
+  font-size: 0.74rem;
   font-weight: 600;
   color: var(--lx-muted);
+  line-height: 1.25;
 }
 
-.lx-vis-option input:checked + span {
-  border-color: var(--lx-indigo);
-  background: #EEF2FF;
-  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.14);
+.lx-switch-control {
+  position: relative;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+}
+
+.lx-switch-input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.lx-switch-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 78px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  background: #E2E8F0;
+  color: #334155;
+  border: 1.5px solid #CBD5E1;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.lx-switch-on {
+  display: none;
+}
+
+.lx-switch-off {
+  display: inline;
+}
+
+.lx-switch-input:checked + .lx-switch-pill {
+  background: #10B981;
+  color: #FFFFFF;
+  border-color: #059669;
+}
+
+.lx-switch-input:checked + .lx-switch-pill .lx-switch-on {
+  display: inline;
+}
+
+.lx-switch-input:checked + .lx-switch-pill .lx-switch-off {
+  display: none;
 }
 
 .lx-avatar-picker {

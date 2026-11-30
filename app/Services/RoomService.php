@@ -415,6 +415,7 @@ final class RoomService
         $isMysql = Database::driver() === 'mysql';
         $migrations = [
             ['users', 'show_in_ranking', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 1' : 'INTEGER NOT NULL DEFAULT 1'],
+            ['users', 'profile_public', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 1' : 'INTEGER NOT NULL DEFAULT 1'],
             ['rooms', 'sound_enabled', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 1' : 'INTEGER NOT NULL DEFAULT 1'],
             ['rooms', 'dice_control_enabled', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'],
             ['rooms', 'unique_words_mode', $isMysql ? 'TINYINT(1) NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'],
@@ -516,12 +517,13 @@ final class RoomService
     public static function searchInvitableUsers(int $excludeUserId, string $query = ''): array
     {
         $pdo = Database::connection();
+        self::ensureRoomSchemaColumns($pdo);
         $q = trim($query);
         if ($q !== '') {
             $stmt = $pdo->prepare(
                 "SELECT id, display_name, avatar_url, avatar_color, is_guest
                  FROM users
-                 WHERE id != ? AND status = ? AND (google_sub IS NULL OR google_sub != 'bot:lexito') AND LOWER(display_name) LIKE LOWER(?)
+                 WHERE id != ? AND status = ? AND profile_public = 1 AND (google_sub IS NULL OR google_sub != 'bot:lexito') AND LOWER(display_name) LIKE LOWER(?)
                  ORDER BY is_guest ASC, id DESC
                  LIMIT 20"
             );
@@ -530,7 +532,7 @@ final class RoomService
             $stmt = $pdo->prepare(
                 "SELECT id, display_name, avatar_url, avatar_color, is_guest
                  FROM users
-                 WHERE id != ? AND status = ? AND (google_sub IS NULL OR google_sub != 'bot:lexito')
+                 WHERE id != ? AND status = ? AND profile_public = 1 AND (google_sub IS NULL OR google_sub != 'bot:lexito')
                  ORDER BY is_guest ASC, id DESC
                  LIMIT 20"
             );

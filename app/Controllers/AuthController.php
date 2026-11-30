@@ -23,9 +23,15 @@ final class AuthController
         }
 
         try {
-            $showInRanking = self::resolveVisibilityFromPost(true) ?? true;
+            $showInRanking = self::resolveBoolField('show_in_ranking', true) ?? true;
+            $profilePublic = self::resolveBoolField('profile_public', true) ?? true;
             $avatarUrl = trim((string) ($_POST['avatar_url'] ?? ''));
-            AuthService::loginAsGuest($displayName, $showInRanking, $avatarUrl !== '' ? $avatarUrl : null);
+            AuthService::loginAsGuest(
+                $displayName,
+                $showInRanking,
+                $avatarUrl !== '' ? $avatarUrl : null,
+                $profilePublic
+            );
             $joinCode = trim((string) ($_POST['join_code'] ?? ''));
             if ($joinCode !== '') {
                 Response::redirect('/join?code=' . urlencode($joinCode));
@@ -84,9 +90,16 @@ final class AuthController
         }
 
         try {
-            $showInRanking = self::resolveVisibilityFromPost();
+            $showInRanking = self::resolveBoolField('show_in_ranking');
+            $profilePublic = self::resolveBoolField('profile_public');
             $avatarChoice = isset($_POST['avatar_url']) ? trim((string) $_POST['avatar_url']) : null;
-            AuthService::updateDisplayName((int) $user['id'], (string) ($_POST['display_name'] ?? ''), $showInRanking, $avatarChoice);
+            AuthService::updateDisplayName(
+                (int) $user['id'],
+                (string) ($_POST['display_name'] ?? ''),
+                $showInRanking,
+                $avatarChoice,
+                $profilePublic
+            );
             Session::forget('needs_nickname_onboarding');
             Session::flash('success', 'Preferencias de perfil guardadas.');
         } catch (\Throwable $e) {
@@ -103,14 +116,11 @@ final class AuthController
         Response::redirect('/');
     }
 
-    private static function resolveVisibilityFromPost(?bool $default = null): ?bool
+    private static function resolveBoolField(string $key, ?bool $default = null): ?bool
     {
-        if (isset($_POST['profile_visibility'])) {
-            return (string) $_POST['profile_visibility'] !== 'private';
+        if (!isset($_POST[$key])) {
+            return $default;
         }
-        if (isset($_POST['show_in_ranking'])) {
-            return (string) $_POST['show_in_ranking'] === '1';
-        }
-        return $default;
+        return (string) $_POST[$key] === '1';
     }
 }
