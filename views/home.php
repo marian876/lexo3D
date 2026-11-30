@@ -348,7 +348,7 @@ $roomCfg = $config['room'];
         <input id="room-name" name="name" type="text" maxlength="50" value="<?= !empty($user) ? 'Sala de ' . Response::e($user['display_name']) : 'Sala LEXO' ?>" class="lx-input" <?= !empty($user) ? 'autofocus' : '' ?>>
       </div>
 
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">
         <div class="lx-field">
           <label for="round-count" class="lx-label">Rondas</label>
           <select id="round-count" name="round_count" class="lx-select">
@@ -359,108 +359,113 @@ $roomCfg = $config['room'];
         </div>
 
         <div class="lx-field">
-          <label for="round-duration" class="lx-label">Duración</label>
+          <label for="round-duration" class="lx-label">Tiempo</label>
           <select id="round-duration" name="round_duration_seconds" class="lx-select">
             <?php foreach ($roomCfg['round_durations'] as $sec): ?>
               <option value="<?= (int) $sec ?>" <?= $sec === $roomCfg['default_round_duration'] ? 'selected' : '' ?>><?= (int) $sec ?> seg</option>
             <?php endforeach; ?>
           </select>
         </div>
-      </div>
 
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
         <div class="lx-field">
-          <label for="max-players" class="lx-label">Máx. jugadores</label>
+          <label for="max-players" class="lx-label">Jugadores</label>
           <select id="max-players" name="max_players" class="lx-select">
             <?php foreach ($roomCfg['max_players_options'] as $mp): ?>
-              <option value="<?= (int) $mp ?>" <?= $mp === $roomCfg['default_max_players'] ? 'selected' : '' ?>><?= (int) $mp ?> jugadores</option>
-            <?php endforeach; ?>
-          </select>
-        </div>
-
-        <div class="lx-field">
-          <label for="min-len" class="lx-label">Mín. de letras</label>
-          <select id="min-len" name="min_word_length" class="lx-select">
-            <?php foreach ($roomCfg['min_word_lengths'] as $ml): ?>
-              <option value="<?= (int) $ml ?>" <?= $ml === $roomCfg['default_min_word_length'] ? 'selected' : '' ?>><?= (int) $ml ?> letras</option>
+              <option value="<?= (int) $mp ?>" <?= $mp === $roomCfg['default_max_players'] ? 'selected' : '' ?>><?= (int) $mp ?> máx.</option>
             <?php endforeach; ?>
           </select>
         </div>
       </div>
 
-      <div class="lx-field">
-        <label for="scoring-mode" class="lx-label">Puntuación</label>
-        <select id="scoring-mode" name="scoring_mode" class="lx-select">
-          <?php foreach ($roomCfg['scoring_modes'] as $key => $label): ?>
-            <option value="<?= Response::e($key) ?>" <?= $key === $roomCfg['default_scoring_mode'] ? 'selected' : '' ?>><?= Response::e($label) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </div>
+      <details id="room-advanced-options" class="lx-card-soft" style="padding:12px 14px;">
+        <summary style="cursor:pointer;font-weight:900;font-size:0.95rem;">⚙️ Opciones avanzadas</summary>
+        <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="lx-field">
+              <label for="min-len" class="lx-label">Mín. de letras</label>
+              <select id="min-len" name="min_word_length" class="lx-select">
+                <?php foreach ($roomCfg['min_word_lengths'] as $ml): ?>
+                  <option value="<?= (int) $ml ?>" <?= $ml === $roomCfg['default_min_word_length'] ? 'selected' : '' ?>><?= (int) $ml ?> letras</option>
+                <?php endforeach; ?>
+              </select>
+            </div>
 
-      <div class="lx-field">
-        <label for="validation-mode" class="lx-label">Validación de palabras</label>
-        <select id="validation-mode" name="validation_mode" class="lx-select">
-          <?php foreach ($roomCfg['validation_modes'] as $key => $label): ?>
-            <?php
-              $suffix = ($key === 'dictionary') ? ($dictReady ? " ({$dictCount} palabras)" : ' (no disponible)') : '';
-            ?>
-            <option value="<?= Response::e($key) ?>" <?= $key === $roomCfg['default_validation_mode'] ? 'selected' : '' ?>><?= Response::e($label . $suffix) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </div>
+            <div class="lx-field">
+              <label for="scoring-mode" class="lx-label">Puntuación</label>
+              <select id="scoring-mode" name="scoring_mode" class="lx-select">
+                <?php foreach ($roomCfg['scoring_modes'] as $key => $label): ?>
+                  <option value="<?= Response::e($key) ?>" <?= $key === $roomCfg['default_scoring_mode'] ? 'selected' : '' ?>><?= Response::e($label) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+          </div>
 
-      <div class="lx-field">
-        <label for="room-theme" class="lx-label">Temática de la sala</label>
-        <input id="room-theme" name="theme_topic" list="lx-theme-presets" maxlength="45" placeholder="Libre (o elegí / escribí un tema)" class="lx-input">
-        <datalist id="lx-theme-presets">
-          <?php foreach ($roomCfg['themes'] as $val => $label): ?>
-            <?php if ($val !== ''): ?>
-              <option value="<?= Response::e($val) ?>"><?= Response::e($label) ?></option>
-            <?php endif; ?>
-          <?php endforeach; ?>
-        </datalist>
-      </div>
+          <div class="lx-field">
+            <label for="validation-mode" class="lx-label">Validación de palabras</label>
+            <select id="validation-mode" name="validation_mode" class="lx-select">
+              <?php foreach ($roomCfg['validation_modes'] as $key => $label): ?>
+                <?php
+                  $suffix = ($key === 'dictionary') ? ($dictReady ? " ({$dictCount} palabras)" : ' (no disponible)') : '';
+                ?>
+                <option value="<?= Response::e($key) ?>" <?= $key === $roomCfg['default_validation_mode'] ? 'selected' : '' ?>><?= Response::e($label . $suffix) ?></option>
+              <?php endforeach; ?>
+            </select>
+          </div>
 
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        <div class="lx-field">
-          <label for="room-dice-control" class="lx-label">Control de dados</label>
-          <select id="room-dice-control" name="dice_control_enabled" class="lx-select">
-            <option value="0" selected>🎲 Sin control (rápido)</option>
-            <option value="1">🛡️ Validar letras de dados</option>
-          </select>
+          <div class="lx-field">
+            <label for="room-theme" class="lx-label">Temática de la sala</label>
+            <input id="room-theme" name="theme_topic" list="lx-theme-presets" maxlength="45" placeholder="Libre (o elegí / escribí un tema)" class="lx-input">
+            <datalist id="lx-theme-presets">
+              <?php foreach ($roomCfg['themes'] as $val => $label): ?>
+                <?php if ($val !== ''): ?>
+                  <option value="<?= Response::e($val) ?>"><?= Response::e($label) ?></option>
+                <?php endif; ?>
+              <?php endforeach; ?>
+            </datalist>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="lx-field">
+              <label for="room-dice-control" class="lx-label">Control de dados</label>
+              <select id="room-dice-control" name="dice_control_enabled" class="lx-select">
+                <option value="0" selected>🎲 Sin control (rápido)</option>
+                <option value="1">🛡️ Validar letras de dados</option>
+              </select>
+            </div>
+
+            <div class="lx-field">
+              <label for="room-unique-words" class="lx-label">Palabras repetidas</label>
+              <select id="room-unique-words" name="unique_words_mode" class="lx-select">
+                <option value="0" selected>✓ Todos suman</option>
+                <option value="1">✨ Palabras únicas</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="lx-grid-2">
+            <div class="lx-field">
+              <label for="room-sound" class="lx-label">Sonido de cuenta regresiva</label>
+              <select id="room-sound" name="sound_enabled" class="lx-select">
+                <option value="1" selected>🔊 Con sonido (últimos 10 seg)</option>
+                <option value="0">🔇 Sin sonido</option>
+              </select>
+            </div>
+
+            <div class="lx-field">
+              <label for="room-remote-photo" class="lx-label">Modalidad de mesa</label>
+              <select id="room-remote-photo" name="remote_photo_mode" class="lx-select">
+                <option value="0" selected>🏠 Presencial (misma mesa)</option>
+                <option value="1">📸 A distancia (con foto de los dados)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="lx-field">
+            <label for="room-invitee" class="lx-label">💌 Invitar a alguien en especial (opcional)</label>
+            <input id="room-invitee" name="invitee_name" type="text" list="lexo-users-datalist" maxlength="32" placeholder="Ej: Sofía (le llega popup si tiene la app abierta)" class="lx-input" autocomplete="off">
+          </div>
         </div>
-
-        <div class="lx-field">
-          <label for="room-unique-words" class="lx-label">Palabras repetidas</label>
-          <select id="room-unique-words" name="unique_words_mode" class="lx-select">
-            <option value="0" selected>✓ Todos suman</option>
-            <option value="1">✨ Palabras únicas</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="lx-grid-2">
-        <div class="lx-field">
-          <label for="room-sound" class="lx-label">Sonido de cuenta regresiva</label>
-          <select id="room-sound" name="sound_enabled" class="lx-select">
-            <option value="1" selected>🔊 Con sonido (últimos 10 seg)</option>
-            <option value="0">🔇 Sin sonido</option>
-          </select>
-        </div>
-
-        <div class="lx-field">
-          <label for="room-remote-photo" class="lx-label">Modalidad de mesa</label>
-          <select id="room-remote-photo" name="remote_photo_mode" class="lx-select">
-            <option value="0" selected>🏠 Presencial (misma mesa)</option>
-            <option value="1">📸 A distancia (con foto de los dados)</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="lx-field">
-        <label for="room-invitee" class="lx-label">💌 Invitar a alguien en especial (opcional)</label>
-        <input id="room-invitee" name="invitee_name" type="text" list="lexo-users-datalist" maxlength="32" placeholder="Ej: Sofía (le llega popup si tiene la app abierta)" class="lx-input" autocomplete="off">
-      </div>
+      </details>
 
       <button type="submit" class="lx-btn lx-btn-coral lx-btn-lg lx-btn-block">🚀 Abrir sala y obtener código QR</button>
     </form>
