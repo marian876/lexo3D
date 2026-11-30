@@ -56,43 +56,92 @@ final class BotService
     }
 
     /**
-     * Calcula cuántas palabras encontrará Lexito en una ronda de forma adaptativa:
-     * parte del ritmo promedio reciente del jugador y aplica una variación aleatoria tipo campana (±22%)
-     * para que no gane siempre ni pierda siempre.
+     * Calcula la cantidad objetivo de palabras, el rango de longitud y la etiqueta de nivel de Lexito.
+     *
+     * @return array{target: int, tier: string, label: string, min_word_len: int, max_word_len: int}
      */
-    public static function computeAdaptiveTarget(int $humanUserId, int $durationSeconds, int $roundSeed): int
-    {
-        $pdo = Database::connection();
-        $stmt = $pdo->prepare(
-            'SELECT rr.valid_word_count, m.round_duration_snapshot
-             FROM round_results rr
-             JOIN rounds r ON r.id = rr.round_id
-             JOIN matches m ON m.id = r.match_id
-             WHERE rr.user_id = ? AND rr.valid_word_count > 0
-             ORDER BY rr.id DESC
-             LIMIT 10'
-        );
-        $stmt->execute([$humanUserId]);
-        $rows = $stmt->fetchAll();
-
-        $avgWpm = 7.5;
-        if ($rows) {
-            $sumWpm = 0.0;
-            foreach ($rows as $row) {
-                $dur = max(15, (int) $row['round_duration_snapshot']);
-                $sumWpm += ((int) $row['valid_word_count']) * (60.0 / $dur);
-            }
-            $avgWpm = $sumWpm / count($rows);
-        }
-        $avgWpm = max(4.0, min(18.0, $avgWpm));
-
-        // Variación determinista tipo campana (promedio de dos pseudoaleatorios) entre 0.78 y 1.22
+    public static function computeTargetAndTier(
+        int $humanUserId,
+        int $durationSeconds,
+        int $roundSeed,
+        string $botLevel = 'auto'
+    ): array {
         $u1 = (($roundSeed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
         $u2 = ((($roundSeed + 7) * 1664525 + 1013904223) & 0x7fffffff) / 0x7fffffff;
-        $factor = 0.78 + (($u1 + $u2) / 2.0) * 0.44;
+        $bell = ($u1 + $u2) / 2.0; // 0..1 centrado en 0.5
 
-        $target = (int) round(($avgWpm * ($durationSeconds / 60.0)) * $factor);
-        return max(2, min(25, $target));
+        if ($botLevel === 'easy') {
+            $wpm = 5.5;
+            $factor = 0.75 + $bell * 0.50; // ~4 a 7 pal/min
+            $tier = 'Principiante';
+            $label = 'Principiante';
+            $minLen = 3;
+            $maxLen = 5;
+        } elseif ($botLevel === 'medium') {
+            $wpm = 9.0;
+            $factor = 0.78 + $bell * 0.44; // ~7 a 11 pal/min
+            $tier = 'Intermedio';
+            $label = 'Intermedio';
+            $minLen = 3;
+            $maxLen = 7;
+        } elseif ($botLevel === 'hard') {
+            $wpm = 13.5;
+            $factor = 0.82 + $bell * 0.36; // ~11 a 16 pal/min
+            $tier = 'Experto';
+            $label = 'Experto';
+            $minLen = 4;
+            $maxLen = 9;
+        } else {
+            // Modo Auto: adaptativo según el historial reciente del jugador
+            $pdo = Database::connection();
+            $stmt = $pdo->prepare(
+                'SELECT rr.valid_word_count, m.round_duration_snapshot
+                 FROM round_results rr
+                 JOIN rounds r ON r.id = rr.round_id
+                 JOIN matches m ON m.id = r.match_id
+                 WHERE rr.user_id = ? AND rr.valid_word_count > 0
+                 ORDER BY rr.id DESC
+                 LIMIT 10'
+            );
+            $stmt->execute([$humanUserId]);
+            $rows = $stmt->fetchAll();
+
+            $avgWpm = 7.5;
+            if ($rows) {
+                $sumWpm = 0.0;
+                foreach ($rows as $row) {
+                    $dur = max(15, (int) $row['round_duration_snapshot']);
+                    $sumWpm += ((int) $row['valid_word_count']) * (60.0 / $dur);
+                }
+                $avgWpm = $sumWpm / count($rows);
+            }
+            $wpm = max(4.0, min(18.0, $avgWpm));
+            $factor = 0.78 + $bell * 0.44; // ±22%
+
+            if ($wpm < 6.5) {
+                $tier = 'Principiante';
+                $minLen = 3;
+                $maxLen = 5;
+            } elseif ($wpm <= 10.5) {
+                $tier = 'Intermedio';
+                $minLen = 3;
+                $maxLen = 7;
+            } else {
+                $tier = 'Experto';
+                $minLen = 4;
+                $maxLen = 9;
+            }
+            $label = 'Auto · ' . $tier;
+        }
+
+        $target = (int) round(($wpm * ($durationSeconds / 60.0)) * $factor);
+        return [
+            'target' => max(2, min(25, $target)),
+            'tier' => $tier,
+            'label' => $label,
+            'min_word_len' => $minLen,
+            'max_word_len' => $maxLen,
+        ];
     }
 
     public static function liveProgressCount(
@@ -100,13 +149,14 @@ final class BotService
         int $humanUserId,
         int $durationSeconds,
         int $startedAtMs,
-        int $endsAtMs
+        int $endsAtMs,
+        string $botLevel = 'auto'
     ): int {
-        $target = self::computeAdaptiveTarget($humanUserId, $durationSeconds, $roundId);
+        $info = self::computeTargetAndTier($humanUserId, $durationSeconds, $roundId, $botLevel);
         $totalMs = max(1, $endsAtMs - $startedAtMs);
         $elapsed = max(0, Database::nowMs() - $startedAtMs);
         $ratio = min(1.0, $elapsed / $totalMs);
-        return (int) floor($target * $ratio);
+        return (int) floor($info['target'] * $ratio);
     }
 
     /**
@@ -138,14 +188,20 @@ final class BotService
         $humanIds = array_values(array_filter($playerIds, static fn (int $id): bool => $id !== $botId));
         $humanUserId = $humanIds[0] ?? $botId;
         $durationSec = max(15, (int) ($round['round_duration_snapshot'] ?? 60));
-        $minLen = max(2, (int) ($round['min_word_length_snapshot'] ?? 3));
+        $roomMinLen = max(2, (int) ($round['min_word_length_snapshot'] ?? 3));
         $scoringMode = (string) ($round['scoring_mode_snapshot'] ?? 'length');
+        $botLevel = (string) ($round['bot_level'] ?? 'auto');
         $diceLetters = isset($round['dice_letters']) && $round['dice_letters'] !== null
             ? (string) $round['dice_letters']
             : null;
 
-        $target = self::computeAdaptiveTarget($humanUserId, $durationSec, $roundId);
-        $picked = self::pickWordsFromDictionary($target, $minLen, $diceLetters);
+        $info = self::computeTargetAndTier($humanUserId, $durationSec, $roundId, $botLevel);
+        $picked = self::pickWordsFromDictionary(
+            $info['target'],
+            max($roomMinLen, $info['min_word_len']),
+            max($roomMinLen, $info['max_word_len']),
+            $diceLetters
+        );
         if (!$picked) {
             return;
         }
@@ -166,7 +222,7 @@ final class BotService
     /**
      * @return array<int, string>
      */
-    private static function pickWordsFromDictionary(int $targetCount, int $minLen, ?string $diceLetters): array
+    private static function pickWordsFromDictionary(int $targetCount, int $minLen, int $maxLen, ?string $diceLetters): array
     {
         $path = DictionaryService::dictionaryPath();
         if (!is_file($path) || !is_readable($path)) {
@@ -178,7 +234,6 @@ final class BotService
             return [];
         }
 
-        // Reservoir sampling sobre words_es.txt para elegir palabras reales sin cargar todo en memoria
         $reservoir = [];
         $seenNorms = [];
         $eligibleCount = 0;
@@ -190,7 +245,7 @@ final class BotService
             }
             $norm = WordNormalizer::normalizeKey($w);
             $len = mb_strlen($norm, 'UTF-8');
-            if ($len < $minLen || $len > 9 || isset($seenNorms[$norm])) {
+            if ($len < $minLen || $len > $maxLen || isset($seenNorms[$norm])) {
                 continue;
             }
             if ($diceLetters !== null && $diceLetters !== '' && !WordNormalizer::canFormFromDice($norm, $diceLetters)) {

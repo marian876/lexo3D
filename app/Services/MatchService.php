@@ -223,9 +223,10 @@ final class MatchService
         $pdo->beginTransaction();
         try {
             $rStmt = $pdo->prepare(
-                'SELECT r.*, m.room_id, m.scoring_mode_snapshot, m.round_count_snapshot, m.unique_words_snapshot, m.round_duration_snapshot, m.min_word_length_snapshot
+                'SELECT r.*, m.room_id, m.scoring_mode_snapshot, m.round_count_snapshot, m.unique_words_snapshot, m.round_duration_snapshot, m.min_word_length_snapshot, rm.bot_level
                  FROM rounds r
                  JOIN matches m ON m.id = r.match_id
+                 JOIN rooms rm ON rm.id = m.room_id
                  WHERE r.id = ? LIMIT 1'
             );
             $rStmt->execute([$roundId]);

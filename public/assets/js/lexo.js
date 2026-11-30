@@ -1173,7 +1173,8 @@
     const rivalsEl = document.getElementById('live-rivals');
     if (rivalsEl && Number(s.room.max_players) !== 1) {
       if (s.round && typeof s.round.lexito_live_words === 'number') {
-        rivalsEl.innerHTML = `<span class="lx-chip lx-chip-gold tabular-nums">🤖 Lexito · ${s.round.lexito_live_words} pal.</span>`;
+        const lvl = s.round.lexito_level_label ? ` (${esc(s.round.lexito_level_label)})` : '';
+        rivalsEl.innerHTML = `<span class="lx-chip lx-chip-gold tabular-nums">🤖 Lexito${lvl} · ${s.round.lexito_live_words} pal.</span>`;
       } else {
         rivalsEl.innerHTML = s.players.map((p) => {
           const opacity = p.connection_state === 'online' ? '1' : '0.45';
@@ -1223,6 +1224,7 @@
       <div style="max-width:780px;margin:0 auto;display:flex;flex-direction:column;gap:16px;">
         <div class="lx-card" style="text-align:center;">
           <span class="lx-chip lx-chip-gold">Ronda ${round.round_number} de ${m.round_count_snapshot} finalizada</span>
+          ${round.lexito_level_label ? `<span class="lx-chip" style="margin-left:6px;">🤖 Lexito: ${esc(round.lexito_level_label)}</span>` : ''}
           <h1 style="margin:8px 0 4px;font-size:1.6rem;font-weight:900;">Resultados de la ronda</h1>
           ${gem ? `<p class="lx-hint" style="margin:0;">🏅 Joya de la ronda: <strong>"${esc(gem.original_text)}"</strong> (${gem.letter_count} letras) por ${esc(gem.player)}</p>` : ''}
         </div>

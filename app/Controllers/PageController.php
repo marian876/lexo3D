@@ -93,11 +93,13 @@ final class PageController
         }
 
         try {
-            $vsLexito = ((string) ($_POST['practice_mode'] ?? 'lexito')) === 'lexito';
+            $mode = (string) ($_POST['practice_mode'] ?? 'auto');
+            $vsLexito = in_array($mode, ['auto', 'easy', 'medium', 'hard'], true);
             $input = [
                 'name' => $vsLexito ? 'Práctica vs Lexito' : 'Modo práctica',
                 'is_practice' => !$vsLexito,
                 'max_players' => $vsLexito ? 2 : 1,
+                'bot_level' => $vsLexito ? $mode : null,
                 'round_count' => 1,
                 'round_duration_seconds' => $_POST['round_duration_seconds'] ?? $config['room']['default_round_duration'],
                 'scoring_mode' => $_POST['scoring_mode'] ?? $config['room']['default_scoring_mode'],

@@ -372,4 +372,10 @@ assertTrue(count($botRoundWords) >= 2 && count($botRoundWords) <= 25, 'Lexito de
 $boardNames = array_column(StatsService::getLeaderboard('points'), 'display_name');
 assertTrue(!in_array('🤖 Lexito', $boardNames, true), 'Lexito nunca debe aparecer en el ranking');
 
+$autoTier = BotService::computeTargetAndTier((int) $host['id'], 60, 10, 'auto');
+$easyTier = BotService::computeTargetAndTier((int) $host['id'], 60, 10, 'easy');
+$hardTier = BotService::computeTargetAndTier((int) $host['id'], 60, 10, 'hard');
+assertTrue(str_starts_with($autoTier['label'], 'Auto · '), 'En modo Auto debe indicar el nivel en el que se encuentra');
+assertTrue($easyTier['label'] === 'Principiante' && $hardTier['label'] === 'Experto' && $hardTier['target'] > $easyTier['target'], 'Los niveles fijos deben escalar correctamente');
+
 echo "ALL TESTS PASSED ({$passed} assertions)\n";

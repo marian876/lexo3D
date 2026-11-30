@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS rooms (
   dice_control_enabled TINYINT(1) NOT NULL DEFAULT 0,
   unique_words_mode TINYINT(1) NOT NULL DEFAULT 0,
   remote_photo_mode TINYINT(1) NOT NULL DEFAULT 0,
+  bot_level VARCHAR(24) NULL,
   theme_topic VARCHAR(60) NULL,
   language VARCHAR(10) NOT NULL DEFAULT 'es',
   created_at DATETIME NOT NULL,

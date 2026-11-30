@@ -25,7 +25,7 @@ $csrf = Session::csrfToken();
   <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg">
   <link rel="apple-touch-icon" href="/assets/img/icon-192.png">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="stylesheet" href="/assets/css/lexo.css?v=20">
+  <link rel="stylesheet" href="/assets/css/lexo.css?v=21">
 </head>
 <body>
   <header class="lx-header">
@@ -167,6 +167,6 @@ $csrf = Session::csrfToken();
     window.__LEXO_CSRF__ = <?= json_encode($csrf, JSON_UNESCAPED_SLASHES) ?>;
     window.__LEXO_USER_ID__ = <?= json_encode($user ? (int) $user['id'] : null) ?>;
   </script>
-  <script src="/assets/js/lexo.js?v=20" defer></script>
+  <script src="/assets/js/lexo.js?v=21" defer></script>
 </body>
 </html>

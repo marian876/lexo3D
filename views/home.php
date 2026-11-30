@@ -481,7 +481,10 @@ $roomCfg = $config['room'];
         <div class="lx-field">
           <label for="practice-mode" class="lx-label">Oponente</label>
           <select id="practice-mode" name="practice_mode" class="lx-select">
-            <option value="lexito" selected>🤖 Jugar contra Lexito (se adapta a tu nivel)</option>
+            <option value="auto" selected>🤖 Lexito Auto (se adapta a tu nivel)</option>
+            <option value="easy">🟢 Lexito Principiante (4–7 pal/min)</option>
+            <option value="medium">🟡 Lexito Intermedio (7–11 pal/min)</option>
+            <option value="hard">🔴 Lexito Experto (11–16 pal/min)</option>
             <option value="solo">🎯 Practicar solo (sin rival)</option>
           </select>
         </div>
