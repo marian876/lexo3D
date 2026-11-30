@@ -335,6 +335,15 @@ final class RoomService
                 if ($round['status'] === 'active') {
                     // Nunca exponer las letras de los dados en pantalla durante la ronda activa
                     unset($round['dice_letters']);
+                    if (BotService::matchHasBot((int) $match['id'])) {
+                        $round['lexito_live_words'] = BotService::liveProgressCount(
+                            (int) $round['id'],
+                            $viewerUserId,
+                            (int) $match['round_duration_snapshot'],
+                            (int) $round['started_at_ms'],
+                            (int) $round['ends_at_ms']
+                        );
+                    }
                 } else {
                     $roundResults = MatchService::getRoundResultsWithWords((int) $round['id']);
                 }
@@ -470,20 +479,20 @@ final class RoomService
         $q = trim($query);
         if ($q !== '') {
             $stmt = $pdo->prepare(
-                'SELECT id, display_name, avatar_url, avatar_color, is_guest
+                "SELECT id, display_name, avatar_url, avatar_color, is_guest
                  FROM users
-                 WHERE id != ? AND status = ? AND LOWER(display_name) LIKE LOWER(?)
+                 WHERE id != ? AND status = ? AND (google_sub IS NULL OR google_sub != 'bot:lexito') AND LOWER(display_name) LIKE LOWER(?)
                  ORDER BY is_guest ASC, id DESC
-                 LIMIT 20'
+                 LIMIT 20"
             );
             $stmt->execute([$excludeUserId, 'active', '%' . $q . '%']);
         } else {
             $stmt = $pdo->prepare(
-                'SELECT id, display_name, avatar_url, avatar_color, is_guest
+                "SELECT id, display_name, avatar_url, avatar_color, is_guest
                  FROM users
-                 WHERE id != ? AND status = ?
+                 WHERE id != ? AND status = ? AND (google_sub IS NULL OR google_sub != 'bot:lexito')
                  ORDER BY is_guest ASC, id DESC
-                 LIMIT 20'
+                 LIMIT 20"
             );
             $stmt->execute([$excludeUserId, 'active']);
         }

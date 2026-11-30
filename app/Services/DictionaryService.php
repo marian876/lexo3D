@@ -22,7 +22,7 @@ final class DictionaryService
         self::$words = null;
     }
 
-    private static function dictionaryPath(): string
+    public static function dictionaryPath(): string
     {
         $base = self::$rootPath !== '' ? self::$rootPath : dirname(__DIR__, 2);
         return $base . '/database/words_es.txt';

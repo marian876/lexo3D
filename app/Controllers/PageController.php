@@ -93,9 +93,11 @@ final class PageController
         }
 
         try {
+            $vsLexito = ((string) ($_POST['practice_mode'] ?? 'lexito')) === 'lexito';
             $input = [
-                'name' => 'Modo práctica',
-                'is_practice' => true,
+                'name' => $vsLexito ? 'Práctica vs Lexito' : 'Modo práctica',
+                'is_practice' => !$vsLexito,
+                'max_players' => $vsLexito ? 2 : 1,
                 'round_count' => 1,
                 'round_duration_seconds' => $_POST['round_duration_seconds'] ?? $config['room']['default_round_duration'],
                 'scoring_mode' => $_POST['scoring_mode'] ?? $config['room']['default_scoring_mode'],
@@ -106,6 +108,10 @@ final class PageController
                 'theme_topic' => $_POST['theme_topic'] ?? '',
             ];
             $room = RoomService::createRoom((int) $user['id'], $input, $config);
+            if ($vsLexito) {
+                $lexito = BotService::getOrCreateLexitoUser();
+                RoomService::joinRoom((int) $lexito['id'], (string) $room['code']);
+            }
             MatchService::startMatch((int) $room['id'], (int) $user['id'], $config, (string) ($_POST['dice_letters'] ?? ''));
             Response::redirect('/sala?code=' . urlencode((string) $room['code']));
         } catch (\Throwable $e) {

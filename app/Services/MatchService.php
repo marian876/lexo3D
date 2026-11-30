@@ -223,7 +223,7 @@ final class MatchService
         $pdo->beginTransaction();
         try {
             $rStmt = $pdo->prepare(
-                'SELECT r.*, m.room_id, m.scoring_mode_snapshot, m.round_count_snapshot, m.unique_words_snapshot
+                'SELECT r.*, m.room_id, m.scoring_mode_snapshot, m.round_count_snapshot, m.unique_words_snapshot, m.round_duration_snapshot, m.min_word_length_snapshot
                  FROM rounds r
                  JOIN matches m ON m.id = r.match_id
                  WHERE r.id = ? LIMIT 1'
@@ -235,6 +235,9 @@ final class MatchService
                 $pdo->commit();
                 return;
             }
+
+            // Si participa Lexito, genera sus palabras reales adaptadas al nivel del jugador
+            BotService::populateRoundWordsOnClose($pdo, $round, $config);
 
             // Modo palabras únicas: anular palabras repetidas entre 2 o más jugadores distintos
             if ((int) ($round['unique_words_snapshot'] ?? 0) === 1) {
@@ -574,7 +577,7 @@ final class MatchService
 
             $rInfoStmt = $pdo->prepare('SELECT max_players FROM rooms WHERE id = ? LIMIT 1');
             $rInfoStmt->execute([(int) $match['room_id']]);
-            $isPractice = ((int) $rInfoStmt->fetchColumn()) === 1;
+            $isPractice = ((int) $rInfoStmt->fetchColumn()) === 1 || BotService::matchHasBot($matchId);
 
             $mpStmt = $pdo->prepare('SELECT * FROM match_players WHERE match_id = ?');
             $mpStmt->execute([$matchId]);
@@ -1053,7 +1056,7 @@ final class MatchService
     /**
      * @param array<string, mixed> $config
      */
-    private static function calculateWordPoints(int $length, string $scoringMode, array $config): int
+    public static function calculateWordPoints(int $length, string $scoringMode, array $config): int
     {
         if ($scoringMode === 'count') {
             return 1;

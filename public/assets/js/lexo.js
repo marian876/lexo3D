@@ -1172,10 +1172,14 @@
   const updateLiveCounters = (s) => {
     const rivalsEl = document.getElementById('live-rivals');
     if (rivalsEl && Number(s.room.max_players) !== 1) {
-      rivalsEl.innerHTML = s.players.map((p) => {
-        const opacity = p.connection_state === 'online' ? '1' : '0.45';
-        return `<span title="${esc(p.display_name)}" style="opacity:${opacity};">${renderAvatar(p, 'lx-avatar-sm')}</span>`;
-      }).join('');
+      if (s.round && typeof s.round.lexito_live_words === 'number') {
+        rivalsEl.innerHTML = `<span class="lx-chip lx-chip-gold tabular-nums">🤖 Lexito · ${s.round.lexito_live_words} pal.</span>`;
+      } else {
+        rivalsEl.innerHTML = s.players.map((p) => {
+          const opacity = p.connection_state === 'online' ? '1' : '0.45';
+          return `<span title="${esc(p.display_name)}" style="opacity:${opacity};">${renderAvatar(p, 'lx-avatar-sm')}</span>`;
+        }).join('');
+      }
     }
     const chip = document.getElementById('live-score-chip');
     if (chip && s.my_words) {

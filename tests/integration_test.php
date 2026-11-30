@@ -22,6 +22,7 @@ spl_autoload_register(static function (string $class) use ($rootPath): void {
 });
 
 use App\Services\AuthService;
+use App\Services\BotService;
 use App\Services\DictionaryService;
 use App\Services\MatchService;
 use App\Services\RoomService;
@@ -349,5 +350,26 @@ assertTrue(count($pendingForGuest) === 1 && $pendingForGuest[0]['room_code'] ===
 $acceptedCode = RoomService::respondInvitation((int) $sentInv['id'], (int) $guest2['id'], 'accept');
 assertTrue($acceptedCode === $invRoom['code'], 'Al aceptar debe devolver el código de la sala');
 assertTrue(count(RoomService::getPendingInvitations((int) $guest2['id'])) === 0, 'Después de aceptar ya no debe quedar pendiente');
+
+// 17. Práctica adaptativa contra Lexito
+$lexito = BotService::getOrCreateLexitoUser();
+assertTrue((int) $lexito['show_in_ranking'] === 0, 'Lexito no debe aparecer en el ranking público');
+$botRoom = RoomService::createRoom((int) $host['id'], [
+    'name' => 'Práctica vs Lexito',
+    'is_practice' => false,
+    'max_players' => 2,
+    'round_count' => 1,
+    'round_duration_seconds' => 60,
+], $config);
+RoomService::joinRoom((int) $lexito['id'], $botRoom['code']);
+$botMatch = MatchService::startMatch((int) $botRoom['id'], (int) $host['id'], $config);
+$botRound = MatchService::getLatestRoundForMatch((int) $botMatch['id']);
+MatchService::submitWord((int) $botRound['id'], (int) $host['id'], 'CAMINO', $config);
+MatchService::closeRound((int) $botRound['id'], $config);
+
+$botRoundWords = MatchService::getPlayerRoundWords((int) $botRound['id'], (int) $lexito['id']);
+assertTrue(count($botRoundWords) >= 2 && count($botRoundWords) <= 25, 'Lexito debe generar palabras reales dentro del rango adaptativo');
+$boardNames = array_column(StatsService::getLeaderboard('points'), 'display_name');
+assertTrue(!in_array('🤖 Lexito', $boardNames, true), 'Lexito nunca debe aparecer en el ranking');
 
 echo "ALL TESTS PASSED ({$passed} assertions)\n";

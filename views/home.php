@@ -478,6 +478,14 @@ $roomCfg = $config['room'];
       <form action="/practice/start" method="post" style="display:flex;flex-direction:column;gap:14px;">
         <input type="hidden" name="csrf_token" value="<?= Response::e($csrf) ?>">
 
+        <div class="lx-field">
+          <label for="practice-mode" class="lx-label">Oponente</label>
+          <select id="practice-mode" name="practice_mode" class="lx-select">
+            <option value="lexito" selected>🤖 Jugar contra Lexito (se adapta a tu nivel)</option>
+            <option value="solo">🎯 Practicar solo (sin rival)</option>
+          </select>
+        </div>
+
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
           <div class="lx-field">
             <label for="practice-duration" class="lx-label">Duración</label>
