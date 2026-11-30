@@ -58,10 +58,11 @@ $stats = $summary['stats'];
         </div>
         <button type="submit" class="lx-btn lx-btn-indigo" style="height:49px;">Guardar cambios</button>
       </div>
-      <label class="lx-card-soft" style="display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;font-weight:800;">
-        <span>🏆 Aparecer en el Ranking público</span>
-        <input type="checkbox" name="show_in_ranking" value="1" <?= ((int) ($user['show_in_ranking'] ?? 1)) === 1 ? 'checked' : '' ?> style="width:20px;height:20px;">
-      </label>
+      <?php
+      $prefsUser = $user;
+      $prefsIdPrefix = 'profile';
+      require __DIR__ . '/partials/profile_prefs_fields.php';
+      ?>
     </form>
   </section>
 

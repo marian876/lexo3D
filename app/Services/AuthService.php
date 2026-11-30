@@ -14,6 +14,23 @@ final class AuthService
         '#FF5A36', '#4F46E5', '#10B981', '#FFB800', '#EC4899', '#0EA5E9', '#8B5CF6',
     ];
 
+    /** @var array<string, string> */
+    public const PRESET_AVATARS = [
+        '/assets/avatars/fox.svg' => 'Zorro',
+        '/assets/avatars/owl.svg' => 'Búho',
+        '/assets/avatars/cat.svg' => 'Gato',
+        '/assets/avatars/panda.svg' => 'Panda',
+        '/assets/avatars/frog.svg' => 'Rana',
+        '/assets/avatars/rocket.svg' => 'Cohete',
+        '/assets/avatars/robot.svg' => 'Robot',
+        '/assets/avatars/gem.svg' => 'Gema',
+    ];
+
+    public static function isPresetAvatar(string $url): bool
+    {
+        return array_key_exists($url, self::PRESET_AVATARS);
+    }
+
     public static function currentUser(): ?array
     {
         $userId = Session::userId();
@@ -34,22 +51,27 @@ final class AuthService
         return $user;
     }
 
-    public static function loginAsGuest(string $displayName): array
-    {
+    public static function loginAsGuest(
+        string $displayName,
+        bool $showInRanking = true,
+        ?string $avatarUrl = null
+    ): array {
         $cleanName = self::sanitizeDisplayName($displayName);
         if ($cleanName === '') {
             throw new RuntimeException('Ingresá un apodo de al menos 2 caracteres.');
         }
 
         $pdo = Database::connection();
+        RoomService::ensureRoomSchemaColumns($pdo);
         $now = Database::nowUtc();
         $color = self::AVATAR_COLORS[random_int(0, count(self::AVATAR_COLORS) - 1)];
+        $safeAvatar = ($avatarUrl !== null && self::isPresetAvatar($avatarUrl)) ? $avatarUrl : null;
 
         $stmt = $pdo->prepare(
-            'INSERT INTO users (display_name, avatar_color, is_guest, role, status, created_at, updated_at, last_login_at)
-             VALUES (?, ?, 1, ?, ?, ?, ?, ?)'
+            'INSERT INTO users (display_name, avatar_url, avatar_color, is_guest, show_in_ranking, role, status, created_at, updated_at, last_login_at)
+             VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?)'
         );
-        $stmt->execute([$cleanName, $color, 'player', 'active', $now, $now, $now]);
+        $stmt->execute([$cleanName, $safeAvatar, $color, $showInRanking ? 1 : 0, 'player', 'active', $now, $now, $now]);
         $userId = (int) $pdo->lastInsertId();
 
         self::ensureStatsRow($userId);
@@ -58,8 +80,12 @@ final class AuthService
         return self::currentUser() ?? [];
     }
 
-    public static function updateDisplayName(int $userId, string $displayName, ?bool $showInRanking = null): string
-    {
+    public static function updateDisplayName(
+        int $userId,
+        string $displayName,
+        ?bool $showInRanking = null,
+        ?string $avatarChoice = null
+    ): string {
         $clean = self::sanitizeDisplayName($displayName);
         if (mb_strlen($clean, 'UTF-8') < 2) {
             throw new RuntimeException('El apodo debe tener al menos 2 caracteres.');
@@ -67,13 +93,29 @@ final class AuthService
 
         $pdo = Database::connection();
         RoomService::ensureRoomSchemaColumns($pdo);
-        if ($showInRanking === null) {
-            $stmt = $pdo->prepare('UPDATE users SET display_name = ?, updated_at = ? WHERE id = ?');
-            $stmt->execute([$clean, Database::nowUtc(), $userId]);
-        } else {
-            $stmt = $pdo->prepare('UPDATE users SET display_name = ?, show_in_ranking = ?, updated_at = ? WHERE id = ?');
-            $stmt->execute([$clean, $showInRanking ? 1 : 0, Database::nowUtc(), $userId]);
+
+        $fields = ['display_name = ?', 'updated_at = ?'];
+        $params = [$clean, Database::nowUtc()];
+
+        if ($showInRanking !== null) {
+            $fields[] = 'show_in_ranking = ?';
+            $params[] = $showInRanking ? 1 : 0;
         }
+
+        if ($avatarChoice !== null && $avatarChoice !== 'keep') {
+            if ($avatarChoice === '' || $avatarChoice === 'initial') {
+                $fields[] = 'avatar_url = ?';
+                $params[] = null;
+            } elseif (self::isPresetAvatar($avatarChoice)) {
+                $fields[] = 'avatar_url = ?';
+                $params[] = $avatarChoice;
+            }
+        }
+
+        $params[] = $userId;
+        $stmt = $pdo->prepare('UPDATE users SET ' . implode(', ', $fields) . ' WHERE id = ?');
+        $stmt->execute($params);
+
         return $clean;
     }
 
@@ -161,10 +203,12 @@ final class AuthService
 
         if ($existing) {
             $role = $isAdminEmail ? 'admin' : $existing['role'];
+            $existingAvatar = (string) ($existing['avatar_url'] ?? '');
+            $nextAvatar = self::isPresetAvatar($existingAvatar) ? $existingAvatar : $picture;
             $upd = $pdo->prepare(
                 'UPDATE users SET email = ?, first_name = ?, last_name = ?, avatar_url = ?, is_guest = 0, role = ?, updated_at = ?, last_login_at = ? WHERE id = ?'
             );
-            $upd->execute([$email, $firstName, $lastName, $picture, $role, $now, $now, $existing['id']]);
+            $upd->execute([$email, $firstName, $lastName, $nextAvatar, $role, $now, $now, $existing['id']]);
             Session::setUserId((int) $existing['id']);
             self::ensureStatsRow((int) $existing['id']);
             return self::currentUser() ?? [];
@@ -174,10 +218,12 @@ final class AuthService
         $current = self::currentUser();
         if ($current && (int) $current['is_guest'] === 1 && empty($current['google_sub'])) {
             $role = $isAdminEmail ? 'admin' : $current['role'];
+            $currentAvatar = (string) ($current['avatar_url'] ?? '');
+            $nextAvatar = self::isPresetAvatar($currentAvatar) ? $currentAvatar : $picture;
             $upd = $pdo->prepare(
                 'UPDATE users SET google_sub = ?, email = ?, first_name = ?, last_name = ?, avatar_url = ?, is_guest = 0, role = ?, updated_at = ?, last_login_at = ? WHERE id = ?'
             );
-            $upd->execute([$sub, $email, $firstName, $lastName, $picture, $role, $now, $now, $current['id']]);
+            $upd->execute([$sub, $email, $firstName, $lastName, $nextAvatar, $role, $now, $now, $current['id']]);
             return self::currentUser() ?? [];
         }
 

@@ -148,7 +148,11 @@ $roomCfg = $config['room'];
       <div class="lx-arcade-playerbar">
         <div style="display:flex;align-items:center;gap:12px;">
           <span class="lx-avatar" style="background:<?= Response::e($user['avatar_color']) ?>">
-            <?= Response::e(mb_strtoupper(mb_substr($user['display_name'], 0, 1, 'UTF-8'), 'UTF-8')) ?>
+            <?php if (!empty($user['avatar_url'])): ?>
+              <img src="<?= Response::e($user['avatar_url']) ?>" alt="" referrerpolicy="no-referrer">
+            <?php else: ?>
+              <?= Response::e(mb_strtoupper(mb_substr($user['display_name'], 0, 1, 'UTF-8'), 'UTF-8')) ?>
+            <?php endif; ?>
           </span>
           <div>
             <div style="font-weight:900;font-size:1rem;color:#FFFFFF;">¡Hola, <?= Response::e($user['display_name']) ?>!</div>
@@ -241,6 +245,17 @@ $roomCfg = $config['room'];
               <div id="guest-name-error" class="lx-error-msg">⚠️ Ingresá un apodo de al menos 2 letras.</div>
             </div>
           </div>
+
+          <details style="background:#FFFFFF;border:1.5px solid var(--lx-border);border-radius:14px;padding:10px 12px;">
+            <summary style="cursor:pointer;font-weight:800;font-size:0.86rem;color:var(--lx-ink);">🎨 Elegir perfil público/privado y avatar</summary>
+            <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px;">
+              <?php
+              $prefsUser = null;
+              $prefsIdPrefix = 'guest';
+              require __DIR__ . '/partials/profile_prefs_fields.php';
+              ?>
+            </div>
+          </details>
 
           <button type="submit" class="lx-btn-create-arcade">
             <span aria-hidden="true" style="font-size:0.9rem;">▶</span>
@@ -595,10 +610,11 @@ $roomCfg = $config['room'];
             >
           </div>
 
-          <label class="lx-card-soft" style="display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;font-weight:800;">
-            <span>🏆 Aparecer en el Ranking público</span>
-            <input type="checkbox" name="show_in_ranking" value="1" <?= ((int) ($user['show_in_ranking'] ?? 1)) === 1 ? 'checked' : '' ?> style="width:20px;height:20px;">
-          </label>
+          <?php
+          $prefsUser = $user;
+          $prefsIdPrefix = 'onboarding';
+          require __DIR__ . '/partials/profile_prefs_fields.php';
+          ?>
 
           <p class="lx-hint" style="margin:0;font-size:0.78rem;">
             💡 Si querés cambiarlo más adelante, hacé clic en tu nombre arriba a la derecha para entrar a <strong>Mi Perfil</strong>.

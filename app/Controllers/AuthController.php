@@ -23,7 +23,9 @@ final class AuthController
         }
 
         try {
-            AuthService::loginAsGuest($displayName);
+            $showInRanking = self::resolveVisibilityFromPost(true) ?? true;
+            $avatarUrl = trim((string) ($_POST['avatar_url'] ?? ''));
+            AuthService::loginAsGuest($displayName, $showInRanking, $avatarUrl !== '' ? $avatarUrl : null);
             $joinCode = trim((string) ($_POST['join_code'] ?? ''));
             if ($joinCode !== '') {
                 Response::redirect('/join?code=' . urlencode($joinCode));
@@ -82,8 +84,9 @@ final class AuthController
         }
 
         try {
-            $showInRanking = isset($_POST['show_in_ranking']) && $_POST['show_in_ranking'] === '1';
-            AuthService::updateDisplayName((int) $user['id'], (string) ($_POST['display_name'] ?? ''), $showInRanking);
+            $showInRanking = self::resolveVisibilityFromPost();
+            $avatarChoice = isset($_POST['avatar_url']) ? trim((string) $_POST['avatar_url']) : null;
+            AuthService::updateDisplayName((int) $user['id'], (string) ($_POST['display_name'] ?? ''), $showInRanking, $avatarChoice);
             Session::forget('needs_nickname_onboarding');
             Session::flash('success', 'Preferencias de perfil guardadas.');
         } catch (\Throwable $e) {
@@ -98,5 +101,16 @@ final class AuthController
             Session::clearUser();
         }
         Response::redirect('/');
+    }
+
+    private static function resolveVisibilityFromPost(?bool $default = null): ?bool
+    {
+        if (isset($_POST['profile_visibility'])) {
+            return (string) $_POST['profile_visibility'] !== 'private';
+        }
+        if (isset($_POST['show_in_ranking'])) {
+            return (string) $_POST['show_in_ranking'] === '1';
+        }
+        return $default;
     }
 }

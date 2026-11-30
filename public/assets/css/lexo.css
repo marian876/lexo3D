@@ -1470,3 +1470,87 @@ dialog::backdrop {
   border-bottom: 1px solid var(--lx-border);
   font-weight: 700;
 }
+
+/* Selector de visibilidad (Público / Privado) y Avatares livianos */
+.lx-vis-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.lx-vis-option {
+  position: relative;
+  display: flex;
+  cursor: pointer;
+}
+
+.lx-vis-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.lx-vis-option span {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border: 2px solid var(--lx-border);
+  background: #FFFDF9;
+  font-weight: 800;
+  font-size: 0.86rem;
+  color: var(--lx-ink);
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.lx-vis-option small {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--lx-muted);
+}
+
+.lx-vis-option input:checked + span {
+  border-color: var(--lx-indigo);
+  background: #EEF2FF;
+  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.14);
+}
+
+.lx-avatar-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.lx-avatar-option {
+  position: relative;
+  cursor: pointer;
+  display: inline-flex;
+  border-radius: 999px;
+}
+
+.lx-avatar-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.lx-avatar-option .lx-avatar {
+  width: 40px;
+  height: 40px;
+  font-size: 1rem;
+  border: 2.5px solid transparent;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.lx-avatar-option:hover .lx-avatar {
+  transform: scale(1.06);
+}
+
+.lx-avatar-option input:checked + .lx-avatar {
+  border-color: var(--lx-indigo);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.25);
+  transform: scale(1.06);
+}
