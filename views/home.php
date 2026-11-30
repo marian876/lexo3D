@@ -155,7 +155,7 @@ $roomCfg = $config['room'];
             <?php endif; ?>
           </span>
           <div>
-            <div style="font-weight:900;font-size:1rem;color:#FFFFFF;">¡Hola, <?= Response::e($user['display_name']) ?>!</div>
+            <a href="/perfil" style="font-weight:900;font-size:1rem;color:#FFFFFF;text-decoration:none;">¡Hola, <?= Response::e($user['display_name']) ?>!</a>
             <div style="font-size:0.82rem;color:#DDD6FE;font-weight:700;">Nivel <?= (int) $profile['level'] ?> · <?= (int) ($profile['stats']['stars_total'] ?? 0) ?> ★ · <?= (int) ($profile['stats']['matches_won'] ?? 0) ?> victorias</div>
           </div>
         </div>
