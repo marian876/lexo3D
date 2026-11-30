@@ -16,6 +16,7 @@ final class BotService
     public static function getOrCreateLexitoUser(): array
     {
         $pdo = Database::connection();
+        RoomService::ensureRoomSchemaColumns($pdo);
         $stmt = $pdo->prepare('SELECT * FROM users WHERE google_sub = ? LIMIT 1');
         $stmt->execute([self::LEXITO_GOOGLE_SUB]);
         $bot = $stmt->fetch();

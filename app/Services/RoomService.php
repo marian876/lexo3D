@@ -437,6 +437,8 @@ final class RoomService
         }
 
         if ($isMysql) {
+            self::ensureMysqlEnumIncludes($pdo, 'users', 'role', 'bot', "ENUM('player', 'admin', 'bot') NOT NULL DEFAULT 'player'");
+            self::ensureMysqlEnumIncludes($pdo, 'words', 'validation_source', 'bot', "ENUM('table', 'dictionary', 'format', 'bot') NOT NULL DEFAULT 'table'");
             $pdo->exec(
                 'CREATE TABLE IF NOT EXISTS word_rejections (
                   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -482,6 +484,29 @@ final class RoomService
                   created_at TEXT NOT NULL
                 )"
             );
+        }
+    }
+
+    /**
+     * Asegura que una columna ENUM en MySQL incluya un valor requerido en bases ya creadas.
+     */
+    private static function ensureMysqlEnumIncludes(
+        \PDO $pdo,
+        string $table,
+        string $column,
+        string $value,
+        string $definition
+    ): void {
+        $stmt = $pdo->prepare(
+            'SELECT COLUMN_TYPE
+             FROM INFORMATION_SCHEMA.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?
+             LIMIT 1'
+        );
+        $stmt->execute([$table, $column]);
+        $columnType = (string) ($stmt->fetchColumn() ?: '');
+        if ($columnType !== '' && !str_contains($columnType, "'{$value}'")) {
+            $pdo->exec("ALTER TABLE {$table} MODIFY COLUMN {$column} {$definition}");
         }
     }
 

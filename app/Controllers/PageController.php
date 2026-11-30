@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Services\AuthService;
+use App\Services\BotService;
 use App\Services\DictionaryService;
 use App\Services\MatchService;
 use App\Services\RoomService;
